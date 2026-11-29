@@ -2,15 +2,18 @@
 'use strict';
 
 /*
- * Пересборка индекса «Для жизни» v4 из data.js и снапшотов data-src/*.
+ * Пересборка индекса «Для жизни» v5 из data.js и снапшотов data-src/*.
  * Без зависимостей; идемпотентен: повторный запуск не меняет файл.
  *
  * Что делает:
  *   1. добавляет к баррио safety_* (Baròmetre 2024, округ) и vuln_* (2021, баррио);
- *   2. считает life_parts {safe, socio, am, quiet, rent} — процентили 0–10;
- *   3. балл v4 = 0,30·safe + 0,35·socio + 0,25·am + 0,10·quiet − штраф; rent в балл НЕ входит;
- *   4. ставит life_cat/life_rank/life_score по профилю «Баланс», gate и устойчивость;
- *   5. обновляет city.* (веса, профили, счётчики, мета источников) и пишет data.js одной строкой.
+ *   2. добавляет шум END 2022 по жилью (data-src/noise-end-2022.json): noise_dw* и noise_dwell;
+ *   3. считает life_parts {safe, socio, serv, green, quiet, rent} — процентили 0–10;
+ *      serv = транспорт + услуги Barriómetro (без зелени), green = зелень Barriómetro;
+ *      quiet = поровну «мало баров на км²» и «тихо у жилья» (шум END у фасадов);
+ *   4. балл v5 = 0,30·safe + 0,35·socio + 0,15·serv + 0,10·green + 0,10·quiet − штраф; rent в балл НЕ входит;
+ *   5. ставит life_cat/life_rank/life_score по профилю «Баланс», gate и устойчивость;
+ *   6. обновляет city.* (веса, профили, счётчики, мета источников и шума) и пишет data.js одной строкой.
  */
 
 const fs = require('fs');
@@ -21,6 +24,7 @@ const ROOT = path.join(__dirname, '..');
 const DATA_FILE = path.join(ROOT, 'data.js');
 const SAFETY_FILE = path.join(ROOT, 'data-src', 'safety-barometro-23.json');
 const VULN_FILE = path.join(ROOT, 'data-src', 'vulnerability-2021.json');
+const NOISE_FILE = path.join(ROOT, 'data-src', 'noise-end-2022.json');
 
 const round = (v, n) => v == null ? null : Math.round((v + Number.EPSILON) * 10 ** n) / 10 ** n;
 const pct = (v, all) => (all.filter(x => x < v).length + 0.5 * all.filter(x => x === v).length) * 10 / all.length;
@@ -34,8 +38,10 @@ if (!D || !Array.isArray(D.barrios)) throw new Error('data.js: нет window.VAL
 
 const safetyDoc = JSON.parse(fs.readFileSync(SAFETY_FILE, 'utf8'));
 const vulnDoc = JSON.parse(fs.readFileSync(VULN_FILE, 'utf8'));
+const noiseDoc = JSON.parse(fs.readFileSync(NOISE_FILE, 'utf8'));
 const SAFETY = safetyDoc.barrios || {};
 const VULN = vulnDoc.barrios || {};
+const NOISE = noiseDoc.barrios || {};
 
 const barrios = D.barrios.map(f => f.properties);
 const byId = new Map(barrios.map(b => [b.id, b]));
@@ -43,6 +49,7 @@ if (barrios.length !== 87) throw new Error(`ожидалось 87 баррио, 
 for (const b of barrios) {
   if (!SAFETY[b.id]) throw new Error(`нет безопасности для ${b.id}`);
   if (!VULN[b.id]) throw new Error(`нет уязвимости для ${b.id}`);
+  if (!NOISE[b.id]) throw new Error(`нет шума для ${b.id}`);
 }
 
 /* --- 1. поля баррио --- */
@@ -61,6 +68,12 @@ for (const b of barrios) {
   b.vuln_global = v.ind_global == null ? null : round(v.ind_global, 2);
   b.vuln_global_cat = v.ind_global == null ? null : v.vul_global;
   b.life_gate = v.vul_econom === 'Alta' ? 'vuln' : null;
+  const nz = NOISE[b.id];
+  b.noise_dwell = nz.dwell;
+  b.noise_dw65 = nz.dw_lden65;
+  b.noise_dwn55 = nz.dw_ln55;
+  b.noise_dw70 = nz.dw_lden70;
+  b.noise_dwn60 = nz.dw_ln60;
 }
 
 /* --- 2. life_parts --- */
@@ -70,13 +83,16 @@ const complete = b => b.r24 != null && b.unemp_share_2026 != null && b.market_re
 const life = barrios.filter(complete);
 if (life.length !== 83) throw new Error(`ожидалось 83 баррио с полным набором, найдено ${life.length}`);
 
-const amOf = b => (b.det.notas.transporte + b.det.notas.servicios + b.det.notas.verde) / 3;
+const servOf = b => (b.det.notas.transporte + b.det.notas.servicios) / 2;
 const incs = life.map(b => b.r24);
 const jobs = life.map(b => -b.unemp_share_2026);
 const aids = life.map(b => -b.det.ayudas);
 const vulnEcon = life.filter(b => VULN[b.id].ind_econom != null).map(b => VULN[b.id].ind_econom);
-const ams = life.map(amOf);
+const servs = life.map(servOf);
+const greens = life.map(b => b.det.notas.verde);
 const quiets = life.map(b => -b.det.ocioKm2);
+const dwDay = life.map(b => -b.noise_dw65);
+const dwNight = life.map(b => -b.noise_dwn55);
 const rents = life.map(b => -b.market_m2_2026);
 const ratings = life.map(b => SAFETY[b.id].rating);
 const nights = life.map(b => -SAFETY[b.id].night);
@@ -88,20 +104,24 @@ for (const b of life) {
   const safe = round((pct(s.rating, ratings) + pct(-s.night, nights) + pct(-s.victim, victims) + pct(-s.robfreq, robfreqs)) / 4, 3);
   const socioParts = [pct(b.r24, incs), pct(-b.unemp_share_2026, jobs), pct(-b.det.ayudas, aids)];
   if (VULN[b.id].ind_econom != null) socioParts.push(pct(VULN[b.id].ind_econom, vulnEcon));
+  const barsPct = pct(-b.det.ocioKm2, quiets);
+  const noisePct = (pct(-b.noise_dw65, dwDay) + pct(-b.noise_dwn55, dwNight)) / 2;
   b.life_parts = {
     safe,
     socio: round(socioParts.reduce((a, c) => a + c, 0) / socioParts.length, 3),
-    am: round(pct(amOf(b), ams), 3),
-    quiet: round(pct(-b.det.ocioKm2, quiets), 3),
+    serv: round(pct(servOf(b), servs), 3),
+    green: round(pct(b.det.notas.verde, greens), 3),
+    quiet: round((barsPct + noisePct) / 2, 3),
     rent: round(pct(-b.market_m2_2026, rents), 3)
   };
+  b.life_quiet_parts = { bars: round(barsPct, 3), noise: round(noisePct, 3) };
 }
 
 /* --- 3. баллы, места, цвета --- */
-const WEIGHTS = { safe: 0.30, socio: 0.35, am: 0.25, quiet: 0.10 };
-const PARTS = ['safe', 'socio', 'am', 'quiet'];
+const WEIGHTS = { safe: 0.30, socio: 0.35, serv: 0.15, green: 0.10, quiet: 0.10 };
+const PARTS = ['safe', 'socio', 'serv', 'green', 'quiet'];
 const PENALTY = 2;
-const penaltyOf = b => (b.life_parts.am < 2 ? PENALTY : 0);
+const penaltyOf = b => (b.life_parts.serv < 2 ? PENALTY : 0);
 const scoreOf = (b, w) => PARTS.reduce((s, k) => s + w[k] * b.life_parts[k], 0) - penaltyOf(b);
 const orderOf = (list, w) => [...list].sort((a, b) => scoreOf(b, w) - scoreOf(a, w) || codeCmp(a, b));
 
@@ -163,6 +183,7 @@ for (const b of barrios.filter(x => !complete(x))) {
   b.life_rank = null;
   b.life_cat = 'na';
   b.life_parts = null;
+  b.life_quiet_parts = null;
   b.life_penalty = null;
   b.life_flip = null;
   b.life_unstable = null;
@@ -175,15 +196,27 @@ for (const b of barrios) counts[b.life_cat] = (counts[b.life_cat] || 0) + 1;
 D.city.lifeWeights = { ...WEIGHTS };
 D.city.lifeProfiles = {
   balanced: { label: 'Баланс', weights: { ...WEIGHTS } },
-  services: { label: 'Сервисы', weights: { safe: 0.25, socio: 0.25, am: 0.40, quiet: 0.10 } },
+  services: { label: 'Сервисы', weights: { safe: 0.25, socio: 0.25, serv: 0.30, green: 0.10, quiet: 0.10 } },
   budget: { label: 'Бюджет', weights: { ...WEIGHTS }, rentOrder: true }
 };
 D.city.lifeCounts = counts;
-D.city.lifePenaltyAm = PENALTY;
+D.city.lifePenaltyServ = PENALTY;
+delete D.city.lifePenaltyAm;
 D.city.lifeInstability = { delta: 0.05, threshold: 0.25 };
 D.city.safetyMeta = safetyDoc.meta;
 D.city.vulnMeta = vulnDoc.meta;
 D.city.safetyCity = { rating: 6.76, night: 35.3, victim: 9.4 };
+D.city.noiseMeta = {
+  source: noiseDoc.meta.source,
+  dataset: noiseDoc.meta.dataset,
+  year: noiseDoc.meta.year,
+  method: 'Доля квартир баррио, у фасадов которых уровень ≥ порога (END; приёмники у зданий, площадь — area-weighted)',
+  thresholdDay: noiseDoc.meta.thresholdDay,
+  thresholdNight: noiseDoc.meta.thresholdNight,
+  dwellings: noiseDoc.meta.dwellings,
+  cadastreDate: noiseDoc.meta.cadastreDate,
+  note: noiseDoc.meta.note
+};
 
 /* --- 6. запись в том же формате: одна строка --- */
 fs.writeFileSync(DATA_FILE, 'window.VALENCIA_DATA = ' + JSON.stringify(D) + ';\n', 'utf8');

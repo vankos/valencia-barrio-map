@@ -1,0 +1,924 @@
+{
+  "meta": {
+    "source": "SICA / MITECO, END, 4-я фаза",
+    "url": "https://sicaweb.miteco.gob.es/consulta-de-mapas-de-rudio/4a-fase/",
+    "dataset": "SPA_DF4_8_4F_AGG_AytVAL_2022",
+    "year": 2022,
+    "level": "баррио (87)",
+    "method": "Доля квартир у фасадов зданий с уровнем контура ≥ порога: приёмники каждые 3 м в 1 м от контура здания (расстановка в духе CNOSSOS-EU), точки внутри соседних зданий (глухие стены) отброшены; квартиры здания делятся поровну между его свободными приёмниками; уровень приёмника — полоса контура END, в которую он попал; здание относится к баррио по точке на поверхности. Площадные доли — пересечение контуров с границами баррио (area-weighted).",
+    "thresholdDay": 65,
+    "thresholdNight": 55,
+    "dwellings": 422369,
+    "cadastreDate": "2026-08-21",
+    "note": "Уровень на фасаде здания, а не внутри квартиры: окна во двор тише. END не моделирует досуг и бары — для этого вторая половина компонента «Тишина». Модель 2022 года. В «квартиры» входят пустые и туристические. Доля считает жильё, а не жителей: официальная экспозиция END по жителям (самый шумный фасад) — 19,7 % Lden ≥65 и 24,9 % Ln ≥55, наш метод даёт на 5–6 п.п. больше, поэтому в балл идёт только место баррио (процентиль).",
+    "validation": {
+      "city_dwell_lden65": 24.8,
+      "city_dwell_ln55": 31.4,
+      "official_people_lden65": 19.7,
+      "official_people_ln55": 24.9,
+      "padron_dwell_rank_corr": 0.97
+    },
+    "caveats": [
+      "Уровень на фасаде, не в квартире: окна во двор тише.",
+      "END не моделирует досуг и бары; это учитывает вторая половина «Тишины» (плотность баров на км²).",
+      "Модель 2022 года, а не текущая застройка.",
+      "В «квартиры» входят пустые и туристические; число квартир по баррио сверено с падроном (ранговая корреляция 0,97).",
+      "Для баррио с портом или промзоной шум у жилья может быть завышен.",
+      "Доля площади — вторичный показатель, не доля жителей."
+    ],
+    "licenses": {
+      "noise": "SICA / MITECO — открытые данные END (условия использования — на портале SICA)",
+      "cadastre": "Catastro INSPIRE Buildings — свободное скачивание с условиями лицензии Sede Electrónica del Catastro"
+    },
+    "fields": {
+      "dwell": "квартир в баррио по Кадастру INSPIRE (numberOfDwellings)",
+      "dw_lden65": "% квартир с Lden ≥65 дБ у фасада",
+      "dw_ln55": "% квартир с Ln ≥55 дБ у фасада",
+      "dw_lden70": "% квартир с Lden ≥70 дБ (справочно)",
+      "dw_ln60": "% квартир с Ln ≥60 дБ (справочно)",
+      "area_lden65": "% площади баррио в контурах ≥65 дБ Lden (вторично)",
+      "area_ln55": "% площади баррио в контурах ≥55 дБ Ln (вторично)",
+      "area_cov": "% площади баррио, покрытой контурами"
+    },
+    "cadastre": {
+      "source": "Catastro INSPIRE Buildings, municipio 46900 València",
+      "url": "https://www.catastro.hacienda.gob.es/INSPIRE/buildings/46/ES.SDGC.bu.atom_46.xml",
+      "file": "A.ES.SDGC.BU.46900.zip",
+      "version": "2026-08-21",
+      "buildings": 30554,
+      "dwellings": 422369
+    }
+  },
+  "barrios": {
+    "benimaclet": {
+      "dwell": 12973,
+      "dw_lden65": 21.5,
+      "dw_ln55": 25.2,
+      "dw_lden70": 8.1,
+      "dw_ln60": 11.7,
+      "area_lden65": 24.3,
+      "area_ln55": 28.2,
+      "area_cov": 100
+    },
+    "cami-de-vera": {
+      "dwell": 2490,
+      "dw_lden65": 18.5,
+      "dw_ln55": 26.1,
+      "dw_lden70": 0.3,
+      "dw_ln60": 4.6,
+      "area_lden65": 45.9,
+      "area_ln55": 56,
+      "area_cov": 97.2
+    },
+    "el-carme": {
+      "dwell": 4315,
+      "dw_lden65": 5,
+      "dw_ln55": 5.5,
+      "dw_lden70": 2.2,
+      "dw_ln60": 2.4,
+      "area_lden65": 23.2,
+      "area_ln55": 29.5,
+      "area_cov": 100
+    },
+    "la-xerea": {
+      "dwell": 2740,
+      "dw_lden65": 17.2,
+      "dw_ln55": 20,
+      "dw_lden70": 9.8,
+      "dw_ln60": 12.9,
+      "area_lden65": 26.6,
+      "area_ln55": 32.6,
+      "area_cov": 100
+    },
+    "la-seu": {
+      "dwell": 2170,
+      "dw_lden65": 6.6,
+      "dw_ln55": 7.2,
+      "dw_lden70": 5.1,
+      "dw_ln60": 5.3,
+      "area_lden65": 17.6,
+      "area_ln55": 20.4,
+      "area_cov": 100
+    },
+    "el-pilar": {
+      "dwell": 2878,
+      "dw_lden65": 8,
+      "dw_ln55": 12.6,
+      "dw_lden70": 2.8,
+      "dw_ln60": 3.9,
+      "area_lden65": 7.5,
+      "area_ln55": 9.7,
+      "area_cov": 100
+    },
+    "sant-francesc": {
+      "dwell": 4523,
+      "dw_lden65": 25,
+      "dw_ln55": 35.3,
+      "dw_lden70": 4.4,
+      "dw_ln60": 8.1,
+      "area_lden65": 23.1,
+      "area_ln55": 28.8,
+      "area_cov": 100
+    },
+    "el-mercat": {
+      "dwell": 2953,
+      "dw_lden65": 3.8,
+      "dw_ln55": 8.4,
+      "dw_lden70": 0,
+      "dw_ln60": 0.1,
+      "area_lden65": 2.8,
+      "area_ln55": 5.5,
+      "area_cov": 100
+    },
+    "la-llum": {
+      "dwell": 2279,
+      "dw_lden65": 24,
+      "dw_ln55": 28.6,
+      "dw_lden70": 13.5,
+      "dw_ln60": 16.8,
+      "area_lden65": 29.2,
+      "area_ln55": 34.1,
+      "area_cov": 86
+    },
+    "la-fontsanta": {
+      "dwell": 1550,
+      "dw_lden65": 12,
+      "dw_ln55": 14.6,
+      "dw_lden70": 5.3,
+      "dw_ln60": 6.8,
+      "area_lden65": 31,
+      "area_ln55": 34.7,
+      "area_cov": 98.8
+    },
+    "tres-forques": {
+      "dwell": 4412,
+      "dw_lden65": 22,
+      "dw_ln55": 25.8,
+      "dw_lden70": 13.5,
+      "dw_ln60": 15.2,
+      "area_lden65": 26.8,
+      "area_ln55": 33,
+      "area_cov": 100
+    },
+    "nou-moles": {
+      "dwell": 13471,
+      "dw_lden65": 33.6,
+      "dw_ln55": 41.1,
+      "dw_lden70": 21.5,
+      "dw_ln60": 22.6,
+      "area_lden65": 30.2,
+      "area_ln55": 38.6,
+      "area_cov": 100
+    },
+    "soternes": {
+      "dwell": 2498,
+      "dw_lden65": 39.3,
+      "dw_ln55": 45.5,
+      "dw_lden70": 15.5,
+      "dw_ln60": 20.1,
+      "area_lden65": 42.7,
+      "area_ln55": 47.5,
+      "area_cov": 98.8
+    },
+    "el-pla-del-remei": {
+      "dwell": 4220,
+      "dw_lden65": 51.9,
+      "dw_ln55": 65.9,
+      "dw_lden70": 11.4,
+      "dw_ln60": 21.2,
+      "area_lden65": 37.3,
+      "area_ln55": 45.2,
+      "area_cov": 100
+    },
+    "gran-via": {
+      "dwell": 6570,
+      "dw_lden65": 33,
+      "dw_ln55": 51.2,
+      "dw_lden70": 15.8,
+      "dw_ln60": 20.6,
+      "area_lden65": 40.9,
+      "area_ln55": 47.9,
+      "area_cov": 100
+    },
+    "russafa": {
+      "dwell": 14669,
+      "dw_lden65": 35.5,
+      "dw_ln55": 44.1,
+      "dw_lden70": 19.2,
+      "dw_ln60": 24.7,
+      "area_lden65": 29.8,
+      "area_ln55": 40.1,
+      "area_cov": 100
+    },
+    "la-petxina": {
+      "dwell": 8050,
+      "dw_lden65": 23.7,
+      "dw_ln55": 32.4,
+      "dw_lden70": 12.8,
+      "dw_ln60": 16.4,
+      "area_lden65": 25.9,
+      "area_ln55": 34.7,
+      "area_cov": 100
+    },
+    "la-roqueta": {
+      "dwell": 3222,
+      "dw_lden65": 48,
+      "dw_ln55": 57.2,
+      "dw_lden70": 28.8,
+      "dw_ln60": 31.9,
+      "area_lden65": 34.7,
+      "area_ln55": 40.5,
+      "area_cov": 100
+    },
+    "el-botanic": {
+      "dwell": 4015,
+      "dw_lden65": 31.6,
+      "dw_ln55": 37.2,
+      "dw_lden70": 19.8,
+      "dw_ln60": 23,
+      "area_lden65": 31.4,
+      "area_ln55": 39,
+      "area_cov": 100
+    },
+    "sant-pau": {
+      "dwell": 7913,
+      "dw_lden65": 28.1,
+      "dw_ln55": 37.1,
+      "dw_lden70": 14.5,
+      "dw_ln60": 19.6,
+      "area_lden65": 29.5,
+      "area_ln55": 38,
+      "area_cov": 99.4
+    },
+    "el-calvari": {
+      "dwell": 2677,
+      "dw_lden65": 31.3,
+      "dw_ln55": 36.8,
+      "dw_lden70": 11,
+      "dw_ln60": 14.9,
+      "area_lden65": 30,
+      "area_ln55": 32.8,
+      "area_cov": 100
+    },
+    "les-tendetes": {
+      "dwell": 2749,
+      "dw_lden65": 36.8,
+      "dw_ln55": 38.7,
+      "dw_lden70": 8.2,
+      "dw_ln60": 22.5,
+      "area_lden65": 33.2,
+      "area_ln55": 40.7,
+      "area_cov": 100
+    },
+    "campanar": {
+      "dwell": 5740,
+      "dw_lden65": 35.7,
+      "dw_ln55": 41,
+      "dw_lden70": 16.7,
+      "dw_ln60": 25.6,
+      "area_lden65": 41.7,
+      "area_ln55": 48.7,
+      "area_cov": 100
+    },
+    "sant-llorenc": {
+      "dwell": 4953,
+      "dw_lden65": 22.6,
+      "dw_ln55": 26.4,
+      "dw_lden70": 5.6,
+      "dw_ln60": 12.5,
+      "area_lden65": 24.2,
+      "area_ln55": 29.8,
+      "area_cov": 97.9
+    },
+    "torrefiel": {
+      "dwell": 11792,
+      "dw_lden65": 20.1,
+      "dw_ln55": 25.5,
+      "dw_lden70": 11.5,
+      "dw_ln60": 13.1,
+      "area_lden65": 26.9,
+      "area_ln55": 30.9,
+      "area_cov": 100
+    },
+    "els-orriols": {
+      "dwell": 7662,
+      "dw_lden65": 19.7,
+      "dw_ln55": 24,
+      "dw_lden70": 10.2,
+      "dw_ln60": 11.4,
+      "area_lden65": 23.3,
+      "area_ln55": 27.6,
+      "area_cov": 99.9
+    },
+    "tormos": {
+      "dwell": 4167,
+      "dw_lden65": 25.5,
+      "dw_ln55": 30.7,
+      "dw_lden70": 13.9,
+      "dw_ln60": 17.5,
+      "area_lden65": 15.7,
+      "area_ln55": 19.5,
+      "area_cov": 100
+    },
+    "trinitat": {
+      "dwell": 4727,
+      "dw_lden65": 36.7,
+      "dw_ln55": 43.2,
+      "dw_lden70": 10.1,
+      "dw_ln60": 21.7,
+      "area_lden65": 28.7,
+      "area_ln55": 36.9,
+      "area_cov": 100
+    },
+    "sant-antoni": {
+      "dwell": 4717,
+      "dw_lden65": 32.6,
+      "dw_ln55": 39.8,
+      "dw_lden70": 9.3,
+      "dw_ln60": 12.9,
+      "area_lden65": 23.3,
+      "area_ln55": 28.5,
+      "area_cov": 100
+    },
+    "morvedre": {
+      "dwell": 5401,
+      "dw_lden65": 26.5,
+      "dw_ln55": 32.2,
+      "dw_lden70": 10.3,
+      "dw_ln60": 15.4,
+      "area_lden65": 35.4,
+      "area_ln55": 44.3,
+      "area_cov": 100
+    },
+    "marxalenes": {
+      "dwell": 5498,
+      "dw_lden65": 24.2,
+      "dw_ln55": 28.3,
+      "dw_lden70": 7.1,
+      "dw_ln60": 14.4,
+      "area_lden65": 17.5,
+      "area_ln55": 23.8,
+      "area_cov": 100
+    },
+    "ciutat-universitaria": {
+      "dwell": 1469,
+      "dw_lden65": 51.5,
+      "dw_ln55": 66.1,
+      "dw_lden70": 36.1,
+      "dw_ln60": 40.4,
+      "area_lden65": 48.2,
+      "area_ln55": 54.7,
+      "area_cov": 100
+    },
+    "jaume-roig": {
+      "dwell": 3005,
+      "dw_lden65": 27.3,
+      "dw_ln55": 32.4,
+      "dw_lden70": 12.6,
+      "dw_ln60": 19.5,
+      "area_lden65": 32.4,
+      "area_ln55": 36.6,
+      "area_cov": 100
+    },
+    "mestalla": {
+      "dwell": 7908,
+      "dw_lden65": 37.5,
+      "dw_ln55": 46.6,
+      "dw_lden70": 22.2,
+      "dw_ln60": 26.9,
+      "area_lden65": 47.7,
+      "area_ln55": 57.2,
+      "area_cov": 100
+    },
+    "exposicio": {
+      "dwell": 3363,
+      "dw_lden65": 25.5,
+      "dw_ln55": 29,
+      "dw_lden70": 17.1,
+      "dw_ln60": 18.9,
+      "area_lden65": 34.9,
+      "area_ln55": 39.9,
+      "area_cov": 100
+    },
+    "favara": {
+      "dwell": 1749,
+      "dw_lden65": 14,
+      "dw_ln55": 17.1,
+      "dw_lden70": 6.2,
+      "dw_ln60": 7.4,
+      "area_lden65": 22.5,
+      "area_ln55": 32.7,
+      "area_cov": 100
+    },
+    "safranar": {
+      "dwell": 4795,
+      "dw_lden65": 28.1,
+      "dw_ln55": 38.7,
+      "dw_lden70": 6.9,
+      "dw_ln60": 10.9,
+      "area_lden65": 24.7,
+      "area_ln55": 36.8,
+      "area_cov": 100
+    },
+    "vara-de-quart": {
+      "dwell": 4519,
+      "dw_lden65": 31.9,
+      "dw_ln55": 41.8,
+      "dw_lden70": 7.8,
+      "dw_ln60": 13,
+      "area_lden65": 57.1,
+      "area_ln55": 65.1,
+      "area_cov": 99.4
+    },
+    "sant-isidre": {
+      "dwell": 4804,
+      "dw_lden65": 30.1,
+      "dw_ln55": 46.6,
+      "dw_lden70": 12.5,
+      "dw_ln60": 16.2,
+      "area_lden65": 59.5,
+      "area_ln55": 67.5,
+      "area_cov": 100
+    },
+    "patraix": {
+      "dwell": 12269,
+      "dw_lden65": 27,
+      "dw_ln55": 31.9,
+      "dw_lden70": 12.6,
+      "dw_ln60": 18,
+      "area_lden65": 20.4,
+      "area_ln55": 23.7,
+      "area_cov": 100
+    },
+    "cami-real": {
+      "dwell": 1841,
+      "dw_lden65": 43.2,
+      "dw_ln55": 48.4,
+      "dw_lden70": 22.2,
+      "dw_ln60": 27.4,
+      "area_lden65": 57.2,
+      "area_ln55": 71.3,
+      "area_cov": 100
+    },
+    "sant-marcelli": {
+      "dwell": 4812,
+      "dw_lden65": 15.9,
+      "dw_ln55": 21.7,
+      "dw_lden70": 3.3,
+      "dw_ln60": 6.5,
+      "area_lden65": 37.3,
+      "area_ln55": 41.2,
+      "area_cov": 100
+    },
+    "la-creu-coberta": {
+      "dwell": 2868,
+      "dw_lden65": 15.9,
+      "dw_ln55": 22.3,
+      "dw_lden70": 5.1,
+      "dw_ln60": 7.3,
+      "area_lden65": 18.3,
+      "area_ln55": 26,
+      "area_cov": 100
+    },
+    "l-hort-de-senabre": {
+      "dwell": 7632,
+      "dw_lden65": 19.3,
+      "dw_ln55": 22,
+      "dw_lden70": 10,
+      "dw_ln60": 11.7,
+      "area_lden65": 26.7,
+      "area_ln55": 31.3,
+      "area_cov": 100
+    },
+    "la-raiosa": {
+      "dwell": 7918,
+      "dw_lden65": 29.9,
+      "dw_ln55": 35.8,
+      "dw_lden70": 16.7,
+      "dw_ln60": 19.3,
+      "area_lden65": 25.7,
+      "area_ln55": 29.9,
+      "area_cov": 100
+    },
+    "ciutat-de-les-arts-i-de-les-ciencies": {
+      "dwell": 4679,
+      "dw_lden65": 33,
+      "dw_ln55": 46.6,
+      "dw_lden70": 11.7,
+      "dw_ln60": 19.6,
+      "area_lden65": 45,
+      "area_ln55": 63.1,
+      "area_cov": 100
+    },
+    "la-punta": {
+      "dwell": 2308,
+      "dw_lden65": 23.5,
+      "dw_ln55": 38,
+      "dw_lden70": 0.4,
+      "dw_ln60": 2.9,
+      "area_lden65": 38.1,
+      "area_ln55": 50.4,
+      "area_cov": 100
+    },
+    "na-rovella": {
+      "dwell": 3272,
+      "dw_lden65": 22.6,
+      "dw_ln55": 35.2,
+      "dw_lden70": 9.6,
+      "dw_ln60": 11.4,
+      "area_lden65": 33.2,
+      "area_ln55": 48.5,
+      "area_cov": 100
+    },
+    "malilla": {
+      "dwell": 11976,
+      "dw_lden65": 26.9,
+      "dw_ln55": 36.3,
+      "dw_lden70": 9.3,
+      "dw_ln60": 13.3,
+      "area_lden65": 50.6,
+      "area_ln55": 62.1,
+      "area_cov": 100
+    },
+    "en-corts": {
+      "dwell": 6075,
+      "dw_lden65": 31.5,
+      "dw_ln55": 36.4,
+      "dw_lden70": 15.1,
+      "dw_ln60": 24.8,
+      "area_lden65": 32.1,
+      "area_ln55": 36.4,
+      "area_cov": 100
+    },
+    "montolivet": {
+      "dwell": 9849,
+      "dw_lden65": 25.1,
+      "dw_ln55": 35,
+      "dw_lden70": 8.5,
+      "dw_ln60": 10.1,
+      "area_lden65": 29.2,
+      "area_ln55": 34,
+      "area_cov": 100
+    },
+    "la-fonteta-de-sant-lluis": {
+      "dwell": 1586,
+      "dw_lden65": 20.2,
+      "dw_ln55": 31.9,
+      "dw_lden70": 6.7,
+      "dw_ln60": 7.9,
+      "area_lden65": 38.9,
+      "area_ln55": 47.2,
+      "area_cov": 100
+    },
+    "natzaret": {
+      "dwell": 3082,
+      "dw_lden65": 7.2,
+      "dw_ln55": 10.3,
+      "dw_lden70": 1.4,
+      "dw_ln60": 2.3,
+      "area_lden65": 12.3,
+      "area_ln55": 13.5,
+      "area_cov": 100
+    },
+    "betero": {
+      "dwell": 3830,
+      "dw_lden65": 18,
+      "dw_ln55": 23,
+      "dw_lden70": 4.8,
+      "dw_ln60": 7.9,
+      "area_lden65": 31.9,
+      "area_ln55": 37,
+      "area_cov": 100
+    },
+    "la-malva-rosa": {
+      "dwell": 6927,
+      "dw_lden65": 12.6,
+      "dw_ln55": 23.8,
+      "dw_lden70": 1.2,
+      "dw_ln60": 2.7,
+      "area_lden65": 22.5,
+      "area_ln55": 31.5,
+      "area_cov": 86.4
+    },
+    "el-cabanyal-el-canyamelar": {
+      "dwell": 11880,
+      "dw_lden65": 16.3,
+      "dw_ln55": 21.3,
+      "dw_lden70": 5.6,
+      "dw_ln60": 8.2,
+      "area_lden65": 19.4,
+      "area_ln55": 24.5,
+      "area_cov": 86.5
+    },
+    "el-grau": {
+      "dwell": 5220,
+      "dw_lden65": 21.2,
+      "dw_ln55": 28.2,
+      "dw_lden70": 9.3,
+      "dw_ln60": 13,
+      "area_lden65": 59.3,
+      "area_ln55": 62.1,
+      "area_cov": 74.8
+    },
+    "benimamet": {
+      "dwell": 6563,
+      "dw_lden65": 9.5,
+      "dw_ln55": 14.2,
+      "dw_lden70": 1.4,
+      "dw_ln60": 2.7,
+      "area_lden65": 15.7,
+      "area_ln55": 24.6,
+      "area_cov": 95.7
+    },
+    "beniferri": {
+      "dwell": 509,
+      "dw_lden65": 17.9,
+      "dw_ln55": 30.1,
+      "dw_lden70": 0.4,
+      "dw_ln60": 6.1,
+      "area_lden65": 74.9,
+      "area_ln55": 81,
+      "area_cov": 96.2
+    },
+    "benicalap": {
+      "dwell": 19714,
+      "dw_lden65": 21.2,
+      "dw_ln55": 27.8,
+      "dw_lden70": 8.7,
+      "dw_ln60": 12.8,
+      "area_lden65": 30,
+      "area_ln55": 37.6,
+      "area_cov": 100
+    },
+    "ciutat-fallera": {
+      "dwell": 2602,
+      "dw_lden65": 13.1,
+      "dw_ln55": 21.9,
+      "dw_lden70": 0.2,
+      "dw_ln60": 2.9,
+      "area_lden65": 46.8,
+      "area_ln55": 56.1,
+      "area_cov": 98.5
+    },
+    "albors": {
+      "dwell": 4636,
+      "dw_lden65": 26,
+      "dw_ln55": 35,
+      "dw_lden70": 18.1,
+      "dw_ln60": 20.6,
+      "area_lden65": 19,
+      "area_ln55": 22.5,
+      "area_cov": 100
+    },
+    "penya-roja": {
+      "dwell": 6169,
+      "dw_lden65": 33.4,
+      "dw_ln55": 40,
+      "dw_lden70": 10.8,
+      "dw_ln60": 17,
+      "area_lden65": 51.6,
+      "area_ln55": 63.5,
+      "area_cov": 100
+    },
+    "cami-fondo": {
+      "dwell": 2293,
+      "dw_lden65": 39.7,
+      "dw_ln55": 42.9,
+      "dw_lden70": 21.4,
+      "dw_ln60": 28.4,
+      "area_lden65": 41.2,
+      "area_ln55": 44.6,
+      "area_cov": 100
+    },
+    "la-creu-del-grau": {
+      "dwell": 7161,
+      "dw_lden65": 24.2,
+      "dw_ln55": 33.1,
+      "dw_lden70": 7.5,
+      "dw_ln60": 10,
+      "area_lden65": 33.8,
+      "area_ln55": 39.4,
+      "area_cov": 100
+    },
+    "aiora": {
+      "dwell": 12079,
+      "dw_lden65": 15.4,
+      "dw_ln55": 17.6,
+      "dw_lden70": 9.7,
+      "dw_ln60": 10.6,
+      "area_lden65": 11.1,
+      "area_ln55": 14.1,
+      "area_cov": 100
+    },
+    "la-carrasca": {
+      "dwell": 1923,
+      "dw_lden65": 26.1,
+      "dw_ln55": 33.2,
+      "dw_lden70": 9.6,
+      "dw_ln60": 16.1,
+      "area_lden65": 25.8,
+      "area_ln55": 32.8,
+      "area_cov": 99.3
+    },
+    "la-vega-baixa": {
+      "dwell": 3265,
+      "dw_lden65": 26.5,
+      "dw_ln55": 30.8,
+      "dw_lden70": 14.2,
+      "dw_ln60": 21.5,
+      "area_lden65": 30.2,
+      "area_ln55": 34.8,
+      "area_cov": 100
+    },
+    "l-amistat": {
+      "dwell": 4044,
+      "dw_lden65": 26.6,
+      "dw_ln55": 29,
+      "dw_lden70": 10.6,
+      "dw_ln60": 15.7,
+      "area_lden65": 34.8,
+      "area_ln55": 38,
+      "area_cov": 100
+    },
+    "ciutat-jardi": {
+      "dwell": 7256,
+      "dw_lden65": 27.3,
+      "dw_ln55": 34.3,
+      "dw_lden70": 12,
+      "dw_ln60": 17.7,
+      "area_lden65": 32.7,
+      "area_ln55": 39.1,
+      "area_cov": 100
+    },
+    "l-illa-perduda": {
+      "dwell": 4203,
+      "dw_lden65": 16.9,
+      "dw_ln55": 23.8,
+      "dw_lden70": 4.2,
+      "dw_ln60": 7.2,
+      "area_lden65": 19.4,
+      "area_ln55": 23.2,
+      "area_cov": 100
+    },
+    "massarojos": {
+      "dwell": 1211,
+      "dw_lden65": 3.2,
+      "dw_ln55": 4.5,
+      "dw_lden70": 0.4,
+      "dw_ln60": 0.9,
+      "area_lden65": 11.6,
+      "area_ln55": 14.2,
+      "area_cov": 94.3
+    },
+    "benifaraig": {
+      "dwell": 533,
+      "dw_lden65": 7.9,
+      "dw_ln55": 8.4,
+      "dw_lden70": 0,
+      "dw_ln60": 1.5,
+      "area_lden65": 2.6,
+      "area_ln55": 3.6,
+      "area_cov": 97.9
+    },
+    "borboto": {
+      "dwell": 415,
+      "dw_lden65": 0.1,
+      "dw_ln55": 0.1,
+      "dw_lden70": 0,
+      "dw_ln60": 0,
+      "area_lden65": 0.8,
+      "area_ln55": 1.2,
+      "area_cov": 97.7
+    },
+    "mauella": {
+      "dwell": 73,
+      "dw_lden65": 4.5,
+      "dw_ln55": 6.7,
+      "dw_lden70": 0.3,
+      "dw_ln60": 2.4,
+      "area_lden65": 5.3,
+      "area_ln55": 7,
+      "area_cov": 88.1
+    },
+    "les-cases-de-barcena": {
+      "dwell": 239,
+      "dw_lden65": 24.3,
+      "dw_ln55": 26.4,
+      "dw_lden70": 3.1,
+      "dw_ln60": 10.2,
+      "area_lden65": 4,
+      "area_ln55": 5.2,
+      "area_cov": 93.7
+    },
+    "carpesa": {
+      "dwell": 604,
+      "dw_lden65": 0,
+      "dw_ln55": 0.1,
+      "dw_lden70": 0,
+      "dw_ln60": 0,
+      "area_lden65": 0.5,
+      "area_ln55": 0.7,
+      "area_cov": 98.7
+    },
+    "poble-nou": {
+      "dwell": 498,
+      "dw_lden65": 20.3,
+      "dw_ln55": 25,
+      "dw_lden70": 1.7,
+      "dw_ln60": 9.6,
+      "area_lden65": 15,
+      "area_ln55": 20.7,
+      "area_cov": 97.3
+    },
+    "faitanar": {
+      "dwell": 1202,
+      "dw_lden65": 29.1,
+      "dw_ln55": 43.7,
+      "dw_lden70": 9.8,
+      "dw_ln60": 18.2,
+      "area_lden65": 41.7,
+      "area_ln55": 50.7,
+      "area_cov": 97.8
+    },
+    "la-torre": {
+      "dwell": 2502,
+      "dw_lden65": 15,
+      "dw_ln55": 19.7,
+      "dw_lden70": 3.8,
+      "dw_ln60": 8.1,
+      "area_lden65": 33.5,
+      "area_ln55": 39.2,
+      "area_cov": 96.2
+    },
+    "el-perellonet": {
+      "dwell": 4578,
+      "dw_lden65": 0.5,
+      "dw_ln55": 1.6,
+      "dw_lden70": 0,
+      "dw_ln60": 0,
+      "area_lden65": 1.7,
+      "area_ln55": 2.5,
+      "area_cov": 95.8
+    },
+    "el-palmar": {
+      "dwell": 423,
+      "dw_lden65": 1,
+      "dw_ln55": 1.4,
+      "dw_lden70": 0.3,
+      "dw_ln60": 0.4,
+      "area_lden65": 0.8,
+      "area_ln55": 1.2,
+      "area_cov": 98.4
+    },
+    "el-saler": {
+      "dwell": 2090,
+      "dw_lden65": 0,
+      "dw_ln55": 2.8,
+      "dw_lden70": 0,
+      "dw_ln60": 0,
+      "area_lden65": 5.7,
+      "area_ln55": 7.3,
+      "area_cov": 93.6
+    },
+    "pinedo": {
+      "dwell": 1312,
+      "dw_lden65": 9.7,
+      "dw_ln55": 12.8,
+      "dw_lden70": 0,
+      "dw_ln60": 0.8,
+      "area_lden65": 16.7,
+      "area_ln55": 21.8,
+      "area_cov": 92.2
+    },
+    "el-castellar-l-oliveral": {
+      "dwell": 3366,
+      "dw_lden65": 4.4,
+      "dw_ln55": 7.5,
+      "dw_lden70": 0.8,
+      "dw_ln60": 2.2,
+      "area_lden65": 29,
+      "area_ln55": 35.3,
+      "area_cov": 98.6
+    },
+    "el-forn-d-alcedo": {
+      "dwell": 654,
+      "dw_lden65": 11.3,
+      "dw_ln55": 17.5,
+      "dw_lden70": 1.7,
+      "dw_ln60": 4.5,
+      "area_lden65": 60.9,
+      "area_ln55": 65.7,
+      "area_cov": 98
+    },
+    "arrancapins": {
+      "dwell": 12603,
+      "dw_lden65": 42.2,
+      "dw_ln55": 47.1,
+      "dw_lden70": 28.8,
+      "dw_ln60": 33.3,
+      "area_lden65": 36.7,
+      "area_ln55": 43.9,
+      "area_cov": 100
+    }
+  }
+}

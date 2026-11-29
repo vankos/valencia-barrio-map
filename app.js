@@ -368,21 +368,21 @@ const LIFE = {
   red: { label: 'Нижняя треть', short: 'Низ', color: '#b3452f' },
   na: { label: 'Нет данных', short: 'Нет данных', color: '#b9ae9d' }
 };
-const LIFE_PARTS = ['safe', 'socio', 'am', 'quiet'];
-const LIFE_PENALTY = CITY.lifePenaltyAm != null ? CITY.lifePenaltyAm : 2;
-const LIFE_PENALTY_AM_THRESHOLD = 2;
+const LIFE_PARTS = ['safe', 'socio', 'serv', 'green', 'quiet'];
+const LIFE_PENALTY = CITY.lifePenaltyServ != null ? CITY.lifePenaltyServ : 2;
+const LIFE_PENALTY_SERV_THRESHOLD = 2;
 const LIFE_INSTABILITY = CITY.lifeInstability || { delta: 0.05, threshold: 0.25 };
 const LIFE_PROFILES = CITY.lifeProfiles || {
-  balanced: { label: 'Баланс', weights: CITY.lifeWeights || { safe: 0.30, socio: 0.35, am: 0.25, quiet: 0.10 } },
-  services: { label: 'Сервисы', weights: { safe: 0.25, socio: 0.25, am: 0.40, quiet: 0.10 } },
-  budget: { label: 'Бюджет', weights: { safe: 0.30, socio: 0.35, am: 0.25, quiet: 0.10 }, rentOrder: true }
+  balanced: { label: 'Баланс', weights: CITY.lifeWeights || { safe: 0.30, socio: 0.35, serv: 0.15, green: 0.10, quiet: 0.10 } },
+  services: { label: 'Сервисы', weights: { safe: 0.25, socio: 0.25, serv: 0.30, green: 0.10, quiet: 0.10 } },
+  budget: { label: 'Бюджет', weights: { safe: 0.30, socio: 0.35, serv: 0.15, green: 0.10, quiet: 0.10 }, rentOrder: true }
 };
 let lifeProfile = 'balanced';
 const lifeCat = b => LIFE[b.life_cat] || LIFE.na;
 const VULN_CAT_RU = { Alta: 'Высокая', Media: 'Средняя', Baja: 'Низкая' };
 const vulnCatRu = v => VULN_CAT_RU[v] || '—';
 
-const lifePenalty = b => (b.life_parts && b.life_parts.am < LIFE_PENALTY_AM_THRESHOLD ? LIFE_PENALTY : 0);
+const lifePenalty = b => (b.life_parts && b.life_parts.serv < LIFE_PENALTY_SERV_THRESHOLD ? LIFE_PENALTY : 0);
 const lifeScoreOf = (b, w) => LIFE_PARTS.reduce((sum, k) => sum + w[k] * b.life_parts[k], 0) - lifePenalty(b);
 const codeCmp = (a, b) => (String(a.code) < String(b.code) ? -1 : String(a.code) > String(b.code) ? 1 : 0);
 const lifeOrder = (list, w) => [...list].sort((a, b) => lifeScoreOf(b, w) - lifeScoreOf(a, w) || codeCmp(a, b));
@@ -486,17 +486,17 @@ const floodLevelLabel = n => FLOOD_LEVELS[n]?.label || '—';
 
 /* ---------------- noise (SICA / END) ---------------- */
 const NOISE_BUCKETS = [
-  { label: '0', color: '#eee6d7' },
-  { label: '<10 %', color: '#f2d3a0' },
-  { label: '10–20 %', color: '#e3a36a' },
-  { label: '20–35 %', color: '#c96a43' },
+  { label: '<5 %', color: '#eee6d7' },
+  { label: '5–15 %', color: '#f2d3a0' },
+  { label: '15–25 %', color: '#e3a36a' },
+  { label: '25–35 %', color: '#c96a43' },
   { label: '>35 %', color: '#9c3626' }
 ];
 const noiseColor = v => {
   if (typeof v !== 'number' || Number.isNaN(v)) return 'url(#hatch)';
-  if (v <= 0) return '#eee6d7';
-  if (v < 10) return '#f2d3a0';
-  if (v < 20) return '#e3a36a';
+  if (v < 5) return '#eee6d7';
+  if (v < 15) return '#f2d3a0';
+  if (v < 25) return '#e3a36a';
   if (v < 35) return '#c96a43';
   return '#9c3626';
 };
@@ -584,9 +584,9 @@ const LAYERS = {
     note: 'Доля площади в зоне T100+ (любая глубина); не оценка дома'
   },
   noise: {
-    label: 'Шум', prop: 'noise_lden65', unit: '% площади', year: '2022',
+    label: 'Шум', prop: 'noise_dw65', unit: '% квартир', year: '2022',
     fmt: v => n1(v) + ' %', source: SRC.noise, kind: 'noise',
-    note: 'Доля площади ≥65 дБ Lden, 2022; наведите — ночь и покрытие'
+    note: 'Доля квартир с Lden ≥65 дБ у фасада, 2022; площадь — в подсказке'
   },
   dens: {
     label: 'Плотность', prop: 'dens2025', unit: 'чел./км²', year: '2025',
@@ -614,7 +614,7 @@ const lifeProfileLabel = () => lifeProfileData().label;
 const lifeWeightsLine = () => {
   const p = lifeProfileData();
   const w = p.weights;
-  const base = `безопасность (опрос округа) ${Math.round(w.safe * 100)} %, доход и занятость ${Math.round(w.socio * 100)} %, сервисы ${Math.round(w.am * 100)} %, мало баров ${Math.round(w.quiet * 100)} %`;
+  const base = `безопасность (опрос округа) ${Math.round(w.safe * 100)} %, доход и занятость ${Math.round(w.socio * 100)} %, сервисы (транспорт и услуги) ${Math.round(w.serv * 100)} %, зелень ${Math.round(w.green * 100)} %, тишина ${Math.round(w.quiet * 100)} %`;
   return p.rentOrder ? `веса как в «Балансе» (${base}); внутри цвета — дешевле выше` : base;
 };
 
@@ -741,7 +741,7 @@ function updateLegend() {
       <span class="lg-life">
         ${NOISE_BUCKETS.map(x => `<span><i style="background:${x.color}"></i>${x.label}</span>`).join('')}
       </span>
-      <span style="display:block;margin-top:4px;color:var(--muted)">Доля площади ≥65 дБ Lden; доля площади, не жителей. Ночь и покрытие — в подсказке.</span>`;
+      <span style="display:block;margin-top:4px;color:var(--muted)">Доля квартир с Lden ≥65 дБ у фасада, 2022. Площадь и покрытие — в подсказке.</span>`;
     return;
   }
   if (l.kind === 'cat') {
@@ -782,7 +782,7 @@ function paint() {
     BARRIOS.forEach(b => { b._el.setAttribute('fill', floodColor(b.flood_p100)); });
   } else if (l.kind === 'noise') {
     activeScale = null;
-    BARRIOS.forEach(b => { b._el.setAttribute('fill', noiseColor(b.noise_lden65)); });
+    BARRIOS.forEach(b => { b._el.setAttribute('fill', noiseColor(b.noise_dw65)); });
   } else if (l.kind === 'cat') {
     activeScale = null;
     BARRIOS.forEach(b => {
@@ -831,9 +831,9 @@ const showTip = (e, b) => {
       <div class="tt-note">основная зона: ${esc(b.flood_dominant ? floodLevelLabel(b.flood_dominant) : 'нет зоны')}</div>
       ${b.flood_max ? `<div class="tt-note">локально: ${esc(floodLevelLabel(b.flood_max))}</div>` : ''}`;
   } else if (l.kind === 'noise') {
-    valueHtml = `<div class="tt-value">≥65 дБ днём: ${n1(b.noise_lden65)} % площади</div>
-      <div class="tt-note">≥55 дБ ночью: ${n1(b.noise_ln55)} %</div>
-      <div class="tt-note">покрытие ${n1(b.noise_cov)} %${b.noise_cov < 90 ? ' · частичное покрытие' : ''}</div>`;
+    valueHtml = `<div class="tt-value">≥65 дБ днём: ${n1(b.noise_dw65)} % квартир</div>
+      <div class="tt-note">≥55 дБ ночью: ${n1(b.noise_dwn55)} % квартир</div>
+      <div class="tt-note">по площади: ${n1(b.noise_lden65)} % / ${n1(b.noise_ln55)} %, покрытие ${n1(b.noise_cov)} %${b.noise_cov < 90 ? ' (частичное)' : ''}</div>`;
   } else if (l.kind === 'cat') {
     valueHtml = `<div class="tt-value">${esc(v || '—')}${v ? ' · 2023' : ''}</div>`;
   } else {
@@ -1171,8 +1171,8 @@ function renderDefaultPanel() {
       <p class="panel-foot">Из ${withVote} баррио с данными (всего ${BARRIOS.length}). Проценты на карте — доля голосов за победившую партию в июле 2023.</p>
     </div>`;
   } else {
-    const topLabel = l.kind === 'plan' ? 'Самые населённые' : l.kind === 'life' ? 'Выше всего в рейтинге' : l.kind === 'flood' ? 'Наибольшая доля T100+' : l.kind === 'noise' ? 'Самая большая доля ≥65 дБ' : 'Выше всего по слою';
-    const bottomLabel = l.kind === 'plan' ? 'Меньше всего жителей' : l.kind === 'life' ? 'Ниже всего в рейтинге' : l.kind === 'flood' ? 'Наименьшая доля T100+' : l.kind === 'noise' ? 'Самая малая доля ≥65 дБ' : 'Ниже всего по слою';
+    const topLabel = l.kind === 'plan' ? 'Самые населённые' : l.kind === 'life' ? 'Выше всего в рейтинге' : l.kind === 'flood' ? 'Наибольшая доля T100+' : l.kind === 'noise' ? 'Самая большая доля квартир ≥65 дБ' : 'Выше всего по слою';
+    const bottomLabel = l.kind === 'plan' ? 'Меньше всего жителей' : l.kind === 'life' ? 'Ниже всего в рейтинге' : l.kind === 'flood' ? 'Наименьшая доля T100+' : l.kind === 'noise' ? 'Самая малая доля квартир ≥65 дБ' : 'Ниже всего по слою';
     rankHtml = `<div class="panel-rank">
         <h3>${topLabel}</h3>
         ${top.map((b, i) => `<div class="rank-row"><span class="rk">${i + 1}</span><button type="button" data-jump="${b.id}">${esc(b.n)}</button><span class="rv">${esc(fmt(b))}</span></div>`).join('')}
@@ -1258,11 +1258,13 @@ function renderPanel() {
       ${b.life_parts ? barList([
         ['Безопасность (опрос, округ)', b.life_parts.safe * 10, '#2f7d4f', n1(b.life_parts.safe)],
         ['Доход, занятость, уязвимость', b.life_parts.socio * 10, '#7fa7a3', n1(b.life_parts.socio)],
-        ['Сервисы и зелень', b.life_parts.am * 10, '#7b6a9a', n1(b.life_parts.am)],
-        ['Мало баров', b.life_parts.quiet * 10, '#8a8f96', n1(b.life_parts.quiet)],
+        ['Сервисы (транспорт и услуги)', b.life_parts.serv * 10, '#7b6a9a', n1(b.life_parts.serv)],
+        ['Зелень (парки)', b.life_parts.green * 10, '#6f8f3f', n1(b.life_parts.green)],
+        ['Тишина', b.life_parts.quiet * 10, '#8a8f96', n1(b.life_parts.quiet)],
         ['Цена аренды — не влияет на цвет', b.life_parts.rent * 10, '#b9ae9d', n1(b.life_parts.rent)]
       ]) : '<p class="metric-note">Для этого баррио нет полного набора данных для расчёта.</p>'}
-      <p class="metric-note">Профиль «${esc(lifeProfileLabel())}»: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; у 13 баррио без индекса уязвимости socio — среднее трёх показателей. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений; цена аренды в балл не входит и на цвет не влияет.${b.life_penalty ? ' −2 балла: почти нет повседневных сервисов (сервисы < 2/10).' : ''}${b.life_gate ? ' Высокая соц.-экон. уязвимость по данным мэрии (2021): не может быть в верхней трети.' : ''}${b._lifeUnstable ? ' Цвет на границе: при сдвиге весов на ±5 п.п. меняется.' : ''} <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
+      ${b.life_quiet_parts ? `<p class="metric-note">Тишина: шум у жилья ${n1(b.life_quiet_parts.noise)}/10 + мало баров ${n1(b.life_quiet_parts.bars)}/10, поровну.</p>` : ''}
+      <p class="metric-note">Профиль «${esc(lifeProfileLabel())}»: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; у 13 баррио без индекса уязвимости socio — среднее трёх показателей. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений; цена аренды в балл не входит и на цвет не влияет.${b.life_penalty ? ' −2 балла: почти нет повседневных сервисов (сервисы < 2/10, зелень не учитывается).' : ''}${b.life_gate ? ' Высокая соц.-экон. уязвимость по данным мэрии (2021): не может быть в верхней трети.' : ''}${b._lifeUnstable ? ' Цвет на границе: при сдвиге весов на ±5 п.п. меняется.' : ''} <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
     </div>
 
     <div class="panel-section">
@@ -1365,9 +1367,9 @@ function renderPanel() {
 
     <div class="panel-section">
       <h3>Шум</h3>
-      ${metric('Шум днём ≥65 дБ', pct(b.noise_lden65), '2022 · Lden', SRC.noise, 'is-total')}
-      ${metric('Шум ночью ≥55 дБ', pct(b.noise_ln55), '2022 · Ln', SRC.noise)}
-      <p class="metric-note">Доля площади, не жителей; покрытие ${n1(b.noise_cov)} %${b.noise_cov < 90 ? ' — частичное (часть площади вне контуров)' : ''}. Официальные контуры END/MER: SICA / MITECO, 4-я фаза.${b.noise_cov < 90 ? ' <b>Покрытие ниже 90 %.</b>' : ''}</p>
+      ${metric('Шум днём ≥65 дБ', pct(b.noise_dw65), '2022 · Lden', SRC.noise, 'is-total')}
+      ${metric('Шум ночью ≥55 дБ', pct(b.noise_dwn55), '2022 · Ln', SRC.noise)}
+      <p class="metric-note">Доля квартир, а не жителей; уровень <b>на фасаде, не в квартире</b> — окна во двор тише. По площади: ${n1(b.noise_lden65)} % ≥65 дБ Lden и ${n1(b.noise_ln55)} % ≥55 дБ Ln, покрытие ${n1(b.noise_cov)} %${b.noise_cov < 90 ? ' — частичное' : ''}. Официальные контуры END/MER: SICA / MITECO, 4-я фаза.${b.noise_cov < 90 ? ' <b>Покрытие ниже 90 %.</b>' : ''}</p>
     </div>
 
     <div class="panel-links">
@@ -1525,8 +1527,8 @@ const COLS = [
   { key: 'safety_rating', label: 'Безопасность /10', src: '#safety-method', fmt: v => n2(v) + '/10' },
   { key: 'vuln_econ', label: 'Уязвимость', src: '#vuln-method', render: b => b.vuln_econ == null ? '—' : n2(b.vuln_econ) + ' · ' + vulnCatRu(b.vuln_econ_cat) },
   { key: 'flood_p100', label: 'Затопление T100, %', src: SRC.patricova, fmt: v => n1(v) + ' %' },
-  { key: 'noise_lden65', label: 'Шум ≥65 дБ, %', src: SRC.noise, fmt: v => n1(v) + ' %' },
-  { key: 'noise_ln55', label: 'Шум ночью ≥55, %', src: SRC.noise, fmt: v => n1(v) + ' %' },
+  { key: 'noise_dw65', label: 'Шум у жилья ≥65 дБ, %', src: SRC.noise, fmt: v => n1(v) + ' %' },
+  { key: 'noise_dwn55', label: 'Шум у жилья ночью ≥55, %', src: SRC.noise, fmt: v => n1(v) + ' %' },
   { key: 'pop2025_off', label: 'Население 2025', src: SRC.barriosXls, fmt: n0 },
   { key: 'market_m2_2026', label: 'Рынок €/м² Q3 2026', src: SRC.brains, fmt: v => n1(v) + ' €', render: b => b.market_m2_2026 == null ? '—' : n1(b.market_m2_2026) + ' €' + (b.market_fallback ? '*' : '') },
   { key: 'm2', label: 'Офиц. €/м² 2024', src: SRC.serpavi, fmt: v => n1(v) + ' €' },
@@ -1602,7 +1604,9 @@ $('#csv-btn').addEventListener('click', () => {
     ['flood_p100', 'Затопление T100 %'], ['flood_deep', 'Затопление >0,8 м %'],
     ['flood_p500', 'Затопление до T500 %'], ['flood_max', 'Затопление локально, класс'],
     ['flood_dominant', 'Затопление основная зона, класс'],
-    ['noise_lden65', 'Шум ≥65 дБ, %'], ['noise_ln55', 'Шум ночью ≥55, %'], ['noise_cov', 'Покрытие шумом, %'],
+    ['noise_dwell', 'Квартир (Кадастр)'], ['noise_dw65', 'Шум у жилья ≥65 дБ, %'], ['noise_dwn55', 'Шум у жилья ночью ≥55, %'],
+    ['noise_dw70', 'Шум у жилья ≥70 дБ, %'], ['noise_dwn60', 'Шум у жилья ночью ≥60, %'],
+    ['noise_lden65', 'Шум по площади ≥65 дБ, %'], ['noise_ln55', 'Шум по площади ночью ≥55, %'], ['noise_cov', 'Покрытие контурами, %'],
     ['market_fallback', 'Рынок по округу']
   ];
   const lifeRu = { green: 'Верхняя треть', amber: 'Середина', red: 'Нижняя треть', na: 'Нет данных' };
