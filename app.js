@@ -1,6 +1,6 @@
 /* ============================================================
    Валенсия · баррио — локальная интерактивная карта
-   Данные: см. data.js и раздел «Источники» в index.html
+   Данные: см. data.js, parks.js и раздел «Источники» в index.html
    ============================================================ */
 (() => {
 'use strict';
@@ -60,6 +60,15 @@ BARRIOS.forEach((b, i) => { b.num = i + 1; b.districtName = DIST_BY_ID.get(b.d)?
 
 const CITY = D.city;
 const CRIME = D.crime;
+
+/* Зелёные зоны OSM: отдельный оверлей, не связан с оценкой Barriómetro */
+const PARKS = window.VALENCIA_PARKS && Array.isArray(window.VALENCIA_PARKS.features)
+  ? window.VALENCIA_PARKS.features : [];
+const parksReady = PARKS.length > 0;
+const PARK_FILL = {
+  park: '#8fce5a', garden: '#9ed46a', grass: '#b4dc7a', meadow: '#c2dc8b',
+  forest: '#6fa84f', wood: '#649c47', scrub: '#8fbc63', other: '#8cbf62'
+};
 
 /* ---------------- Russian district names ---------------- */
 const DIST_RU = {
@@ -183,9 +192,26 @@ mk('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: '#c9bfae', 'stroke-width': 1.2 
 
 const gBasemap = mk('g', { id: 'g-basemap' }, svg);
 const gBarrios = mk('g', { id: 'g-barrios' }, svg);
+const gParks = mk('g', { id: 'g-parks' }, svg);
 const gDistricts = mk('g', { id: 'g-districts' }, svg);
 const gLabels = mk('g', { id: 'g-labels' }, svg);
 const gDistLabels = mk('g', { id: 'g-district-labels' }, svg);
+
+if (parksReady) {
+  const frag = document.createDocumentFragment();
+  PARKS.forEach(f => {
+    const d = geomPath(f.geometry);
+    if (!d) return;
+    const kind = (f.properties && f.properties.kind) || 'other';
+    frag.appendChild(mk('path', {
+      class: 'park-path', d, 'fill-rule': 'evenodd',
+      fill: PARK_FILL[kind] || PARK_FILL.other, 'data-kind': kind
+    }));
+  });
+  gParks.appendChild(frag);
+} else {
+  gParks.style.display = 'none';
+}
 
 BARRIOS.forEach(b => {
   b._path = geomPath(b._geo);
@@ -225,6 +251,7 @@ const FULL_VIEW = { x: 0, y: 0, w: MAP_W, h: MAP_H };
 let view = { ...coreBB };
 let labelsOn = true;
 let basemapOn = true;
+let parksOn = true;
 let basemapTimer = null;
 
 const applyView = () => {
@@ -720,7 +747,7 @@ function buildScale(vals, ramp = RAMP) {
   };
 }
 
-function updateLegend() {
+function drawLegend() {
   const l = currentLayer();
   if (l.kind === 'plan') {
     legend.innerHTML = `<span class="lg-title">План города</span><span>${l.note}</span>`;
@@ -782,6 +809,15 @@ function updateLegend() {
     ${ramp.map(c => `<i style="background:${c}"></i>`).join('')}
     <span>${esc(l.fmt ? l.fmt(max) : n1(max))}</span></div>
     ${missing ? `<span>${esc(l.missingNote || 'Заштриховано — нет официальных данных')}</span>` : ''}`;
+}
+
+function updateLegend() {
+  drawLegend();
+  if (!parksOn || !parksReady) return;
+  const line = document.createElement('span');
+  line.className = 'lg-parks';
+  line.innerHTML = '<i></i><span>Парки OSM — парки, сады, газоны, лес</span> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" title="© OpenStreetMap contributors, ODbL">© OSM</a>';
+  legend.appendChild(line);
 }
 
 /* ---------------- paint ---------------- */
@@ -1025,6 +1061,18 @@ if (basemapBtn) {
     svg.classList.toggle('has-basemap', basemapOn);
     if (basemapOn) updateBasemap();
     else clearBasemap();
+  });
+}
+
+const parksBtn = $('#parks-toggle');
+if (parksBtn) {
+  if (!parksReady) parksBtn.hidden = true;
+  else parksBtn.addEventListener('click', () => {
+    parksOn = !parksOn;
+    parksBtn.setAttribute('aria-pressed', String(parksOn));
+    svg.classList.toggle('has-parks', parksOn);
+    gParks.style.display = parksOn ? '' : 'none';
+    updateLegend();
   });
 }
 
@@ -1680,6 +1728,7 @@ if (params.get('b') && BY_ID.has(params.get('b'))) {
 }
 applyView();
 svg.classList.toggle('has-basemap', basemapOn);
+svg.classList.toggle('has-parks', parksOn && parksReady);
 updateBasemap();
 paint();
 renderTable();
