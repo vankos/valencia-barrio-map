@@ -1,6 +1,6 @@
 /* ============================================================
    Валенсия · баррио — локальная интерактивная карта
-   Данные: см. data.js, parks.js и раздел «Источники» в index.html
+   Данные: см. data.js и раздел «Источники» в index.html
    ============================================================ */
 (() => {
 'use strict';
@@ -60,15 +60,6 @@ BARRIOS.forEach((b, i) => { b.num = i + 1; b.districtName = DIST_BY_ID.get(b.d)?
 
 const CITY = D.city;
 const CRIME = D.crime;
-
-/* Зелёные зоны OSM: отдельный оверлей, не связан с оценкой Barriómetro */
-const PARKS = window.VALENCIA_PARKS && Array.isArray(window.VALENCIA_PARKS.features)
-  ? window.VALENCIA_PARKS.features : [];
-const parksReady = PARKS.length > 0;
-const PARK_FILL = {
-  park: '#8fce5a', garden: '#9ed46a', grass: '#b4dc7a', meadow: '#c2dc8b',
-  forest: '#6fa84f', wood: '#649c47', scrub: '#8fbc63', other: '#8cbf62'
-};
 
 /* ---------------- Russian district names ---------------- */
 const DIST_RU = {
@@ -192,26 +183,9 @@ mk('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: '#c9bfae', 'stroke-width': 1.2 
 
 const gBasemap = mk('g', { id: 'g-basemap' }, svg);
 const gBarrios = mk('g', { id: 'g-barrios' }, svg);
-const gParks = mk('g', { id: 'g-parks' }, svg);
 const gDistricts = mk('g', { id: 'g-districts' }, svg);
 const gLabels = mk('g', { id: 'g-labels' }, svg);
 const gDistLabels = mk('g', { id: 'g-district-labels' }, svg);
-
-if (parksReady) {
-  const frag = document.createDocumentFragment();
-  PARKS.forEach(f => {
-    const d = geomPath(f.geometry);
-    if (!d) return;
-    const kind = (f.properties && f.properties.kind) || 'other';
-    frag.appendChild(mk('path', {
-      class: 'park-path', d, 'fill-rule': 'evenodd',
-      fill: PARK_FILL[kind] || PARK_FILL.other, 'data-kind': kind
-    }));
-  });
-  gParks.appendChild(frag);
-} else {
-  gParks.style.display = 'none';
-}
 
 BARRIOS.forEach(b => {
   b._path = geomPath(b._geo);
@@ -251,7 +225,6 @@ const FULL_VIEW = { x: 0, y: 0, w: MAP_W, h: MAP_H };
 let view = { ...coreBB };
 let labelsOn = true;
 let basemapOn = true;
-let parksOn = true;
 let basemapTimer = null;
 
 const applyView = () => {
@@ -606,6 +579,12 @@ const LAYERS = {
     fmt: v => n1(v) + '/10', source: SRC.barriometroMethod,
     note: 'Сводный индекс 0–10; не измеряет преступность'
   },
+  green: {
+    label: 'Зелень', kind: 'green', get: b => b.det && b.det.notas ? b.det.notas.verde : null,
+    unit: '/10', year: '2025', ramp: GOOD_RAMP,
+    fmt: v => n1(v) + '/10', source: SRC.barriometroMethod,
+    note: 'Сырой балл Barriómetro 0–10: парки, м² зелени на жителя, расстояние до парка >1 га; не площадь зелени'
+  },
   flood: {
     label: 'Затопление', prop: 'flood_p100', unit: '%', year: 'PATRICOVA',
     fmt: v => n1(v) + ' %', source: SRC.patricova, kind: 'flood',
@@ -622,7 +601,7 @@ const LAYERS = {
     note: 'Население / площадь баррио'
   }
 };
-const LAYER_ORDER = ['plan','life','safety','vuln','pop','rentMarket','rentOfficial','income','unemp','foreign','age','vote','tranq','flood','noise','dens'];
+const LAYER_ORDER = ['plan','life','safety','vuln','pop','rentMarket','rentOfficial','income','unemp','foreign','age','vote','tranq','green','flood','noise','dens'];
 
 let layerKey = 'life';
 let yearIndex = 0;
@@ -708,6 +687,7 @@ const currentProp = () => {
   return l.prop;
 };
 const valueOf = (b, l = currentLayer(), yi = yearIndex) => {
+  if (l.get) return l.get(b);
   if (l.kind === 'cat') return b[l.prop];
   if (l.series) return b[l.series[yi].key];
   return b[l.prop];
@@ -740,7 +720,7 @@ function buildScale(vals, ramp = RAMP) {
   };
 }
 
-function drawLegend() {
+function updateLegend() {
   const l = currentLayer();
   if (l.kind === 'plan') {
     legend.innerHTML = `<span class="lg-title">План города</span><span>${l.note}</span>`;
@@ -772,6 +752,19 @@ function drawLegend() {
       <span style="display:block;margin-top:4px;color:var(--muted)">Доля квартир с Lden ≥65 дБ у фасада, 2022. Площадь и покрытие — в подсказке.</span>`;
     return;
   }
+  if (l.kind === 'green') {
+    const vals = BARRIOS.map(b => valueOf(b, l)).filter(v => typeof v === 'number');
+    if (!vals.length) {
+      legend.innerHTML = '<span class="lg-title">Зелень · Barriómetro, 2025</span><span>Нет данных</span>';
+      return;
+    }
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const ramp = l.ramp || RAMP;
+    legend.innerHTML = `<span class="lg-title">Зелень · Barriómetro, 2025 <a href="${SRC.barriometroMethod}" target="_blank" rel="noopener" title="Источник">↗</a></span>
+      <div class="lg-scale"><span>${esc(l.fmt ? l.fmt(min) : n1(min))}</span>${ramp.map(c => `<i style="background:${c}"></i>`).join('')}<span>${esc(l.fmt ? l.fmt(max) : n1(max))}</span></div>
+      <span style="display:block;margin-top:4px;color:var(--muted)">Сырой балл 0–10: парки, м² зелени на жителя и расстояние до парка >1 га (не площадь зелени на карте). В «Для жизни» используется процентиль этого балла, поэтому там число другое. Ниже 2/10 процентиля верхняя треть закрыта; у 4 баррио данных нет — штриховка.</span>`;
+    return;
+  }
   if (l.kind === 'cat') {
     const parties = [...new Set(BARRIOS.map(b => b[l.prop]).filter(Boolean))];
     const missing = BARRIOS.some(b => !b[l.prop]);
@@ -789,15 +782,6 @@ function drawLegend() {
     ${ramp.map(c => `<i style="background:${c}"></i>`).join('')}
     <span>${esc(l.fmt ? l.fmt(max) : n1(max))}</span></div>
     ${missing ? `<span>${esc(l.missingNote || 'Заштриховано — нет официальных данных')}</span>` : ''}`;
-}
-
-function updateLegend() {
-  drawLegend();
-  if (!parksOn || !parksReady) return;
-  const line = document.createElement('span');
-  line.className = 'lg-parks';
-  line.innerHTML = '<i></i><span>Зелень OSM — парки, сады, газоны, лес</span> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" title="© OpenStreetMap contributors, ODbL">© OSM</a>';
-  legend.appendChild(line);
 }
 
 /* ---------------- paint ---------------- */
@@ -871,6 +855,16 @@ const showTip = (e, b) => {
     valueHtml = `<div class="tt-value">≥65 дБ днём: ${n1(b.noise_dw65)} % квартир</div>
       <div class="tt-note">≥55 дБ ночью: ${n1(b.noise_dwn55)} % квартир</div>
       <div class="tt-note">по площади: ${n1(b.noise_lden65)} % / ${n1(b.noise_ln55)} %, покрытие ${n1(b.noise_cov)} %${b.noise_cov < 90 ? ' (частичное)' : ''}</div>`;
+  } else if (l.kind === 'green') {
+    if (v == null) {
+      valueHtml = `<div class="tt-value">нет данных</div>
+        <div class="tt-note">Barriómetro не публикует зелень для этого баррио</div>`;
+    } else {
+      const pctGreen = b.life_parts && typeof b.life_parts.green === 'number' ? b.life_parts.green : null;
+      valueHtml = `<div class="tt-value">${n1(v)}/10</div>
+        <div class="tt-note">в рейтинге «Для жизни»: ${pctGreen == null ? '—' : n1(pctGreen) + '/10'} (процентиль)</div>
+        ${b.life_green_gate ? '<div class="tt-note">ниже порога 2/10 — верхняя треть закрыта</div>' : ''}`;
+    }
   } else if (l.kind === 'cat') {
     valueHtml = `<div class="tt-value">${esc(v || '—')}${v ? ' · 2023' : ''}</div>`;
   } else {
@@ -1031,18 +1025,6 @@ if (basemapBtn) {
     svg.classList.toggle('has-basemap', basemapOn);
     if (basemapOn) updateBasemap();
     else clearBasemap();
-  });
-}
-
-const parksBtn = $('#parks-toggle');
-if (parksBtn) {
-  if (!parksReady) parksBtn.hidden = true;
-  else parksBtn.addEventListener('click', () => {
-    parksOn = !parksOn;
-    parksBtn.setAttribute('aria-pressed', String(parksOn));
-    svg.classList.toggle('has-parks', parksOn);
-    gParks.style.display = parksOn ? '' : 'none';
-    updateLegend();
   });
 }
 
@@ -1573,6 +1555,7 @@ const COLS = [
   { key: 'n', label: 'Баррио', src: null, align: 'left', fmt: v => v },
   { key: 'districtName', label: 'Округ', src: null, align: 'left', fmt: v => v },
   { key: 'life_score', label: 'Для жизни', src: '#life-method', render: b => lifeBadge(b) },
+  { key: 'verde', label: 'Зелень /10', src: SRC.barriometroMethod, get: b => b.det && b.det.notas ? b.det.notas.verde : null, fmt: v => n1(v) + '/10' },
   { key: 'safety_rating', label: 'Безопасность /10', src: '#safety-method', fmt: v => n2(v) + '/10' },
   { key: 'vuln_econ', label: 'Уязвимость', src: '#vuln-method', render: b => b.vuln_econ == null ? '—' : n2(b.vuln_econ) + ' · ' + vulnCatRu(b.vuln_econ_cat) },
   { key: 'flood_p100', label: 'Затопление T100, %', src: SRC.patricova, fmt: v => n1(v) + ' %' },
@@ -1607,8 +1590,10 @@ function tableRows() {
     rows = rows.filter(b => b.life_cat === lifeFilter);
   }
   const dir = sortDir;
+  const sortCol = COLS.find(c => c.key === sortKey);
+  const sortVal = sortCol && sortCol.get ? sortCol.get : b => b[sortKey];
   rows.sort((a, b) => {
-    const x = a[sortKey], y = b[sortKey];
+    const x = sortVal(a), y = sortVal(b);
     if (typeof x === 'number' && typeof y === 'number') return (x - y) * dir;
     if (x === null || x === undefined) return 1;
     if (y === null || y === undefined) return -1;
@@ -1622,7 +1607,7 @@ function renderTable() {
   $('#barrio-tbody').innerHTML = rows.map(b => `<tr data-id="${b.id}" class="${b.id === selectedId ? 'is-selected' : ''}">
     ${COLS.map(c => {
       if (c.render) return `<td class="${c.key === 'life_score' ? 'life-cell' : 'num'}">${c.render(b)}</td>`;
-      const v = b[c.key];
+      const v = c.get ? c.get(b) : b[c.key];
       const txt = c.key === 'n' || c.key === 'districtName' ? esc(v) : (v === null || v === undefined || Number.isNaN(v) ? '—' : c.fmt(v));
       const cls = c.key === 'n' || c.key === 'districtName' ? '' : (c.key.includes('pct') ? 'pct-cell' : 'num');
       return `<td class="${cls}">${txt}</td>`;
@@ -1644,6 +1629,7 @@ $('#csv-btn').addEventListener('click', () => {
     ['unemp_share_2026', 'Доля 16-64 %'], ['paro', 'Безработица 2021 %'],
     ['foreign_born_pct', 'Родившиеся за границей 2025 %'], ['avg_age_2025', 'Средний возраст 2025'],
     ['dens2025', 'Плотность 2025'], ['est', 'Высшее образование 2021 %'], ['tranq', 'Индекс Barriómetro 0-10'],
+    ['verde', 'Зелень Barriómetro 0-10'],
     ['w23', 'Победитель 2023'], ['life_score', 'Балл «для жизни» 0-10'], ['life_rank', 'Место «для жизни»'],
     ['life_profile', 'Профиль «для жизни»'], ['life_cat', 'Категория «для жизни»'],
     ['life_flip', 'Устойчивость цвета'], ['life_gate', 'Ограничение: высокая уязвимость'],
@@ -1667,6 +1653,7 @@ $('#csv-btn').addEventListener('click', () => {
     if (k === 'life_flip') return b._lifeFlip == null ? '' : b._lifeFlip.toFixed(3);
     if (k === 'life_gate') return b[k] || '';
     if (k === 'life_green_gate') return b[k] ? 'да' : '';
+    if (k === 'verde') return b.det && b.det.notas && b.det.notas.verde != null ? b.det.notas.verde : '';
     if (k === 'market_fallback') return b[k] ? 'да' : '';
     if (k === 'life_score') return b[k] == null ? '' : b[k].toFixed(2);
     const v = b[k];
@@ -1693,7 +1680,6 @@ if (params.get('b') && BY_ID.has(params.get('b'))) {
 }
 applyView();
 svg.classList.toggle('has-basemap', basemapOn);
-svg.classList.toggle('has-parks', parksOn && parksReady);
 updateBasemap();
 paint();
 renderTable();

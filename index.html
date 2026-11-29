@@ -45,7 +45,7 @@
         <p class="kicker">Интерактивная карта</p>
         <h2>Выберите баррио</h2>
       </div>
-      <p class="section-lede">Наведите курсор, чтобы увидеть значение; нажмите, чтобы открыть карточку. Цвет слоя меняется по кнопкам. Слои «Аренда», «Доход», «Возраст» и «Родились за границей» можно листать по годам. Слой <b>«Для жизни»</b> делит баррио на верхнюю, среднюю и нижнюю треть рейтинга; профиль «Баланс / Сервисы / Бюджет» меняет веса или порядок внутри цвета, а пунктирная граница отмечает баррио, чей цвет меняется при сдвиге весов на ±5 п.п. Слои <b>«Безопасность (опрос)»</b> и <b>«Уязвимость (мэрия)»</b> показывают оценку жителей по округам (2024) и официальный соц.-экон. индекс по баррио (2021). Слой <b>«Шум»</b> — доля квартир у фасадов с Lden ≥65 дБ (END, 2022). Слой <b>«Затопление»</b> показывает долю площади в зоне PATRICOVA T100+. Подложка OSM с улицами и морем включается кнопкой «OSM». Кнопка <b>«Зелень»</b> показывает парки, сады, газоны, луга и лес OpenStreetMap (ODbL) — это отдельный оверлей, он не меняет оценку Barriómetro.</p>
+      <p class="section-lede">Наведите курсор, чтобы увидеть значение; нажмите, чтобы открыть карточку. Цвет слоя меняется по кнопкам. Слои «Аренда», «Доход», «Возраст» и «Родились за границей» можно листать по годам. Слой <b>«Для жизни»</b> делит баррио на верхнюю, среднюю и нижнюю треть рейтинга; профиль «Баланс / Сервисы / Бюджет» меняет веса или порядок внутри цвета, а пунктирная граница отмечает баррио, чей цвет меняется при сдвиге весов на ±5 п.п. Слои <b>«Безопасность (опрос)»</b> и <b>«Уязвимость (мэрия)»</b> показывают оценку жителей по округам (2024) и официальный соц.-экон. индекс по баррио (2021). Слой <b>«Шум»</b> — доля квартир у фасадов с Lden ≥65 дБ (END, 2022). Слой <b>«Затопление»</b> показывает долю площади в зоне PATRICOVA T100+. Подложка OSM с улицами и морем включается кнопкой «OSM». Слой <b>«Зелень»</b> — сырой балл Barriómetro 0–10 по баррио (парки, м² зелени на жителя, расстояние до парка больше 1 га); в «Для жизни» используется его процентиль.</p>
     </header>
 
     <div class="map-shell">
@@ -62,7 +62,6 @@
             <button type="button" data-view="all">Весь город</button>
           </div>
           <button type="button" class="ghost-btn" id="labels-toggle" aria-pressed="true">Подписи</button>
-          <button type="button" class="ghost-btn" id="parks-toggle" aria-pressed="true" title="Парки, сады, газоны и лес OpenStreetMap">Зелень</button>
           <button type="button" class="ghost-btn" id="basemap-toggle" aria-pressed="true" title="Подложка OpenStreetMap">OSM</button>
         </div>
       </div>
@@ -86,7 +85,7 @@
             <button type="button" id="zoom-reset" aria-label="Сбросить масштаб">⌂</button>
           </div>
           <div class="map-legend" id="map-legend"></div>
-          <p class="map-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · подложка OSM France HOT · границы и зелень ODbL</p>
+          <p class="map-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · подложка OSM France HOT · границы ODbL</p>
         </div>
         <aside class="panel" id="panel" aria-live="polite"></aside>
       </div>
@@ -109,7 +108,7 @@
           <li><span>Безопасность — среднее процентилей оценки безопасности, % неуверенно ночью, % жертв и частоты краж; опрос мэрии 2024, уровень округа</span><b>25 %</b></li>
           <li><span>Доход, занятость, уязвимость — доход 2024, доля безработных сентябрь 2026, пособия и индекс соц.-экон. уязвимости 2021</span><b>30 %</b></li>
           <li><span>Сервисы — транспорт и повседневные услуги (Barriómetro), 2025</span><b>15 %</b></li>
-          <li><span>Зелень — парки и зелёные зоны (Barriómetro), 2025</span><b>20 %</b></li>
+          <li><span>Зелень — парки и зелёные зоны (Barriómetro), 2025; сырой балл 0–10, в балл идёт процентиль</span><b>20 %</b></li>
           <li><span>Тишина: шум у жилых фасадов (END 2022) и мало баров/клубов на км² (2025), поровну</span><b>10 %</b></li>
         </ul>
         <p class="life-method-note">Балл: <code>0,25 × safe + 0,30 × socio + 0,15 × serv + 0,20 × green + 0,10 × quiet − штраф</code>. <b>Цена аренды в балл не входит</b>: она нужна только для порядка внутри цвета в профиле «Бюджет». Источники: Baròmetre municipal 2024, Vulnerability 2021, INE ADRH 2024, LABORA (сентябрь 2026), OpenStreetMap / Barriómetro. Балл показывается с двумя знаками. <a href="#sources">Все ссылки</a>.</p>
@@ -252,9 +251,9 @@
           <tr><td>Преступность</td><td class="num">30 912 · 36,0 на 1 000</td><td><span class="year-pill">I полугодие 2026</span></td><td><a href="https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/balances" target="_blank" rel="noopener">Ministerio del Interior</a></td></tr>
           <tr><td>Безопасность — опрос жителей</td><td class="num">оценка 0–10, % неуверенно ночью, % жертв</td><td><span class="year-pill">2024</span></td><td><a href="https://www.valencia.es/cas/estadistica/barometro-municipal" target="_blank" rel="noopener">Baròmetre municipal, волна 23</a></td></tr>
           <tr><td>Соц.-экон. уязвимость</td><td class="num">индекс и категория, 70 из 87 баррио</td><td><span class="year-pill">2021</span></td><td><a href="https://opendata.vlci.valencia.es/dataset/vulnerabilidad-por-barrios" target="_blank" rel="noopener">Vulnerabilidad por barrios</a></td></tr>
+          <tr><td>Зелень (Barriómetro)</td><td class="num">сырой балл 0–10, 83 из 87 баррио</td><td><span class="year-pill">2025</span></td><td><a href="https://www.barriometro.com/metodologia/" target="_blank" rel="noopener">Barriómetro — методика</a></td></tr>
           <tr><td>Затопление (PATRICOVA)</td><td>доля площади в зоне T100+ по баррио</td><td><span class="year-pill">модель, ред. 2015; доступ 2026</span></td><td><a href="https://mediambient.gva.es/es/web/planificacion-territorial-e-infraestructura-verde/cartografia-del-patricova" target="_blank" rel="noopener">PATRICOVA, Generalitat Valenciana</a></td></tr>
           <tr><td>Шум</td><td>доля квартир ≥65 дБ Lden / ≥55 дБ Ln у фасадов по баррио</td><td><span class="year-pill">2022 (END, 4-я фаза)</span></td><td><a href="https://sicaweb.miteco.gob.es/consulta-de-mapas-de-rudio/4a-fase/" target="_blank" rel="noopener">SICA / MITECO</a> · <a href="https://www.catastro.hacienda.gob.es/INSPIRE/buildings/46/ES.SDGC.bu.atom_46.xml" target="_blank" rel="noopener">Кадастр</a></td></tr>
-          <tr><td>Зелень OSM (оверлей)</td><td class="num">парки, сады, газоны, луга, лес, кустарник</td><td><span class="year-pill">сборка 29.11.2026</span></td><td><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap, Overpass API</a></td></tr>
         </tbody>
       </table>
     </div>
@@ -396,7 +395,7 @@
       </article>
       <article class="source-card">
         <h3>Границы и фото</h3>
-        <p>Границы баррио, округов и OSM-подложка — © участники OpenStreetMap, лицензия ODbL. Полигоны зелени для кнопки «Зелень» — тоже OpenStreetMap (выгрузка через Overpass API), ODbL. Тайлы подложки: <a href="https://wiki.openstreetmap.org/wiki/FR:Serveurs/tile.openstreetmap.fr" target="_blank" rel="noopener">OSM France HOT</a>; запасной сервер — OSM.de. Публичный tile.openstreetmap.org не используется: он отдаёт 403 при локальном открытии файла. Фотографии — Wikimedia Commons; автор и лицензия указаны в карточке баррио.</p>
+        <p>Границы баррио, округов и OSM-подложка — © участники OpenStreetMap, лицензия ODbL. Тайлы подложки: <a href="https://wiki.openstreetmap.org/wiki/FR:Serveurs/tile.openstreetmap.fr" target="_blank" rel="noopener">OSM France HOT</a>; запасной сервер — OSM.de. Публичный tile.openstreetmap.org не используется: он отдаёт 403 при локальном открытии файла. Фотографии — Wikimedia Commons; автор и лицензия указаны в карточке баррио.</p>
         <ul>
           <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap — copyright</a></li>
           <li><a href="https://www.barriometro.com/valencia/mapa/" target="_blank" rel="noopener">Barriómetro — исходная карта и сверка</a></li>
@@ -429,7 +428,6 @@
 
 <script src="data.js" defer></script>
 <script src="web-notes.js" defer></script>
-<script src="parks.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>
