@@ -13,8 +13,10 @@ const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const NF0 = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
 const NF1 = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const NF2 = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const n0 = v => (v === null || v === undefined || Number.isNaN(v)) ? '—' : NF0.format(v);
 const n1 = v => (v === null || v === undefined || Number.isNaN(v)) ? '—' : NF1.format(v);
+const n2 = v => (v === null || v === undefined || Number.isNaN(v)) ? '—' : NF2.format(v);
 const pct = v => (v === null || v === undefined || Number.isNaN(v)) ? '—' : n1(v) + ' %';
 const euro = v => (v === null || v === undefined || Number.isNaN(v)) ? '—' : n0(v) + ' €';
 const years = v => (v === null || v === undefined || Number.isNaN(v)) ? '—' : n1(v) + (Number.isInteger(v) ? ' лет' : ' года');
@@ -37,7 +39,9 @@ const SRC = {
   electoral: 'https://infoelectoral.interior.gob.es/',
   osm: 'https://www.openstreetmap.org/copyright',
   barriometro: 'https://www.barriometro.com/valencia/mapa/',
-  barriometroMethod: 'https://www.barriometro.com/metodologia/'
+  barriometroMethod: 'https://www.barriometro.com/metodologia/',
+  patricova: 'https://mediambient.gva.es/es/web/planificacion-territorial-e-infraestructura-verde/cartografia-del-patricova',
+  snczi: 'https://gis.miteco.gob.es/web/snczi/index.html'
 };
 
 /* ---------------- data prep ---------------- */
@@ -353,12 +357,67 @@ const seriesRange = (prefix, from, to) => Array.from({ length: to - from + 1 }, 
   key: prefix + String(from + i).slice(-2), year: from + i
 }));
 const LIFE = {
-  green: { label: 'Отличные для жизни', short: 'Отличные', color: '#2f7d4f' },
-  amber: { label: 'Норм', short: 'Норм', color: '#c08a2e' },
-  red: { label: 'Избегать', short: 'Избегать', color: '#b3452f' },
+  green: { label: 'Верхняя треть', short: 'Верх', color: '#2f7d4f' },
+  amber: { label: 'Середина', short: 'Середина', color: '#c08a2e' },
+  red: { label: 'Нижняя треть', short: 'Низ', color: '#b3452f' },
   na: { label: 'Нет данных', short: 'Нет данных', color: '#b9ae9d' }
 };
+const LIFE_PARTS = ['inc', 'job', 'rent', 'am', 'quiet'];
+const LIFE_PROFILES = CITY.lifeProfiles || {
+  balanced: { label: 'Баланс', weights: CITY.lifeWeights || { inc: 0.20, job: 0.15, rent: 0.30, am: 0.25, quiet: 0.10 } },
+  budget: { label: 'Бюджет', weights: { inc: 0.10, job: 0.10, rent: 0.45, am: 0.30, quiet: 0.05 } },
+  services: { label: 'Сервисы', weights: { inc: 0.10, job: 0.10, rent: 0.25, am: 0.45, quiet: 0.10 } }
+};
+let lifeProfile = 'balanced';
 const lifeCat = b => LIFE[b.life_cat] || LIFE.na;
+
+function computeLifeFor(profileKey) {
+  const weights = (LIFE_PROFILES[profileKey] || LIFE_PROFILES.balanced).weights;
+  const list = BARRIOS.filter(b => b.life_parts);
+  list.forEach(b => {
+    b._lifeSortScore = LIFE_PARTS.reduce((sum, k) => sum + weights[k] * b.life_parts[k], 0);
+  });
+  [...list].sort((a, b) => b._lifeSortScore - a._lifeSortScore
+    || (String(a.code) < String(b.code) ? -1 : String(a.code) > String(b.code) ? 1 : 0))
+    .forEach((b, i) => {
+      b.life_rank = i + 1;
+      b.life_score = Math.round((b._lifeSortScore + Number.EPSILON) * 100) / 100;
+      b.life_cat = b.life_rank <= 28 ? 'green' : b.life_rank <= 56 ? 'amber' : 'red';
+      if (b.life_cat === 'green' && b.life_parts.am < 2) b.life_cat = 'amber';
+    });
+  BARRIOS.filter(b => !b.life_parts).forEach(b => {
+    b.life_score = null;
+    b.life_rank = null;
+    b.life_cat = 'na';
+  });
+}
+computeLifeFor(lifeProfile);
+
+/* ---------------- flood (PATRICOVA) ---------------- */
+const FLOOD_LEVELS = {
+  1: { label: 'T=25 лет, глубина >0,8 м', short: 'T25 >0,8' },
+  2: { label: 'T=100 лет, глубина >0,8 м', short: 'T100 >0,8' },
+  3: { label: 'T=25 лет, глубина <0,8 м', short: 'T25 <0,8' },
+  4: { label: 'T=100 лет, глубина <0,8 м', short: 'T100 <0,8' },
+  5: { label: 'T=500 лет, глубина >0,8 м', short: 'T500 >0,8' },
+  6: { label: 'T=500 лет, глубина <0,8 м', short: 'T500 <0,8' }
+};
+const FLOOD_BUCKETS = [
+  { label: '0', color: '#eee6d7' },
+  { label: '<5 %', color: '#f2d3a0' },
+  { label: '5–15 %', color: '#e3a36a' },
+  { label: '15–30 %', color: '#c96a43' },
+  { label: '>30 %', color: '#9c3626' }
+];
+const floodColor = v => {
+  if (typeof v !== 'number' || Number.isNaN(v)) return 'url(#hatch)';
+  if (v <= 0) return '#eee6d7';
+  if (v < 5) return '#f2d3a0';
+  if (v < 15) return '#e3a36a';
+  if (v < 30) return '#c96a43';
+  return '#9c3626';
+};
+const floodLevelLabel = n => FLOOD_LEVELS[n]?.label || '—';
 
 const LAYERS = {
   plan: {
@@ -366,8 +425,8 @@ const LAYERS = {
   },
   life: {
     label: 'Для жизни', prop: 'life_score', unit: '/10', year: '2024–2026',
-    fmt: v => n1(v) + '/10', source: '#life-method', kind: 'life',
-    note: 'Три группы: отличные, норм, избегать'
+    fmt: v => n2(v) + '/10', source: '#life-method', kind: 'life',
+    note: 'Цвет — место в рейтинге: верхняя, средняя и нижняя треть'
   },
   pop: {
     label: 'Население', prop: 'pop2025_off', unit: 'чел.', year: '2025',
@@ -396,14 +455,14 @@ const LAYERS = {
     seriesUnit: '€'
   },
   unemp: {
-    label: 'Безработица', prop: 'unemp_share_2026', unit: '% 16–64', year: 'авг. 2026',
+    label: 'Безработица', prop: 'unemp_share_2026', unit: '% 16–64', year: 'сент. 2026',
     fmt: v => n1(v) + ' %', source: SRC.paroXls,
     note: 'Зарегистрированные безработные / население 16–64'
   },
   foreign: {
-    label: 'Иностранцы', prop: 'foreign_born_pct', unit: '%', year: '2025',
+    label: 'Родились за границей', prop: 'foreign_born_pct', unit: '%', year: '2025',
     fmt: v => n1(v) + ' %', source: SRC.barriosXls,
-    note: 'Родившиеся за границей',
+    note: 'Доля родившихся за границей',
     series: seriesRange('e', 2021, 2025),
     seriesNote: 'Родившиеся за границей, 2021–2025',
     seriesUnit: '%'
@@ -422,9 +481,14 @@ const LAYERS = {
     note: 'Победившая партия на выборах в Конгресс, июль 2023'
   },
   tranq: {
-    label: 'Спокойствие', prop: 'tranq', unit: '/10', year: '2025',
+    label: 'Индекс Barriómetro', prop: 'tranq', unit: '/10', year: '2025',
     fmt: v => n1(v) + '/10', source: SRC.barriometroMethod,
-    note: 'Индекс 0–10; не измеряет преступность'
+    note: 'Сводный индекс 0–10; не измеряет преступность'
+  },
+  flood: {
+    label: 'Затопление', prop: 'flood_p100', unit: '%', year: 'PATRICOVA',
+    fmt: v => n1(v) + ' %', source: SRC.patricova, kind: 'flood',
+    note: 'Доля площади в зоне T100+ (любая глубина); не оценка дома'
   },
   dens: {
     label: 'Плотность', prop: 'dens2025', unit: 'чел./км²', year: '2025',
@@ -432,7 +496,7 @@ const LAYERS = {
     note: 'Население / площадь баррио'
   }
 };
-const LAYER_ORDER = ['plan','life','pop','rentMarket','rentOfficial','income','unemp','foreign','age','vote','tranq','dens'];
+const LAYER_ORDER = ['plan','life','pop','rentMarket','rentOfficial','income','unemp','foreign','age','vote','tranq','flood','dens'];
 
 let layerKey = 'life';
 let yearIndex = 0;
@@ -447,6 +511,24 @@ const lifeCounts = () => {
   return c;
 };
 const lifeFilterAll = () => lifeFilter === 'all';
+const lifeProfileData = () => LIFE_PROFILES[lifeProfile] || LIFE_PROFILES.balanced;
+const lifeProfileLabel = () => lifeProfileData().label;
+const lifeWeightsLine = () => {
+  const w = lifeProfileData().weights;
+  return `доход ${Math.round(w.inc * 100)} %, занятость ${Math.round(w.job * 100)} %, аренда ${Math.round(w.rent * 100)} %, сервисы ${Math.round(w.am * 100)} %, мало баров ${Math.round(w.quiet * 100)} %`;
+};
+
+function setLifeProfile(key) {
+  if (!LIFE_PROFILES[key]) return;
+  lifeProfile = key;
+  computeLifeFor(key);
+  if (selectedId && lifeFilter !== 'all') {
+    const b = BY_ID.get(selectedId);
+    if (b && b.life_cat !== lifeFilter) lifeFilter = 'all';
+  }
+  paint();
+  renderTable();
+}
 
 function applyLifeFilter() {
   const active = layerKey === 'life';
@@ -469,6 +551,10 @@ function renderLifeFilter() {
       <button type="button" class="lf-pill lf-${k} ${lifeFilter === k ? 'is-on' : ''}" data-life="${k}" aria-pressed="${lifeFilter === k}">
         <i></i>${LIFE[k].short} <b>${c[k]}</b>
       </button>`).join('')}
+    <span class="lf-label">Профиль</span>
+    <div class="seg" role="group" aria-label="Профиль оценки">
+      ${Object.entries(LIFE_PROFILES).map(([k, p]) => `<button type="button" data-profile="${k}" class="${k === lifeProfile ? 'is-on' : ''}" aria-pressed="${k === lifeProfile}">${esc(p.label)}</button>`).join('')}
+    </div>
     <span class="lf-note">${c.na} баррио без полных данных · <a href="#life-method">как считается</a> · <a href="#life-why">почему</a></span>`;
   lifeFilterRow.querySelectorAll('[data-life]').forEach(btn => btn.addEventListener('click', () => {
     const v = btn.dataset.life;
@@ -481,6 +567,9 @@ function renderLifeFilter() {
       if (layerKey === 'life' && lifeFilter !== 'all' && b.life_cat !== lifeFilter) closePanel();
       else renderPanel();
     }
+  }));
+  lifeFilterRow.querySelectorAll('[data-profile]').forEach(btn => btn.addEventListener('click', () => {
+    setLifeProfile(btn.dataset.profile);
   }));
 }
 
@@ -531,11 +620,20 @@ function updateLegend() {
   }
   if (l.kind === 'life') {
     const c = lifeCounts();
-    legend.innerHTML = `<span class="lg-title">Для жизни · ${c.green + c.amber + c.red + c.na} баррио <a href="#life-method">методика</a></span>
+    legend.innerHTML = `<span class="lg-title">Для жизни · ${esc(lifeProfileLabel())} · ${c.green + c.amber + c.red + c.na} баррио <a href="#life-method">методика</a></span>
       <span class="lg-life">
         ${['green', 'amber', 'red'].map(k => `<span><i style="background:${LIFE[k].color}"></i>${LIFE[k].short} · ${c[k]}</span>`).join('')}
         ${c.na ? `<span><i style="background:#d8d0c2"></i>нет данных · ${c.na}</span>` : ''}
-      </span>`;
+      </span>
+      <span style="display:block;margin-top:4px;color:var(--muted)">Цвет — место в рейтинге (терцили), не абсолютная оценка и не безопасность.</span>`;
+    return;
+  }
+  if (l.kind === 'flood') {
+    legend.innerHTML = `<span class="lg-title">Затопление · PATRICOVA <a href="${SRC.patricova}" target="_blank" rel="noopener" title="Источник">↗</a></span>
+      <span class="lg-life">
+        ${FLOOD_BUCKETS.map(x => `<span><i style="background:${x.color}"></i>${x.label}</span>`).join('')}
+      </span>
+      <span style="display:block;margin-top:4px;color:var(--muted)">Доля площади баррио, а не домов; проверьте адрес в PATRICOVA / SNCZI.</span>`;
     return;
   }
   if (l.kind === 'cat') {
@@ -566,6 +664,9 @@ function paint() {
   } else if (l.kind === 'life') {
     activeScale = null;
     BARRIOS.forEach(b => { b._el.setAttribute('fill', b.life_cat === 'na' ? 'url(#hatch)' : lifeCat(b).color); });
+  } else if (l.kind === 'flood') {
+    activeScale = null;
+    BARRIOS.forEach(b => { b._el.setAttribute('fill', floodColor(b.flood_p100)); });
   } else if (l.kind === 'cat') {
     activeScale = null;
     BARRIOS.forEach(b => {
@@ -596,8 +697,13 @@ const showTip = (e, b) => {
     valueHtml = `<div class="tt-value">${n0(b.pop2025_off)} жителей</div>`;
   } else if (l.kind === 'life') {
     const cat = lifeCat(b);
-    valueHtml = `<div class="tt-value" style="color:${cat.color}">${cat.label}${b.life_score != null ? ' · ' + n1(b.life_score) + '/10' : ''}</div>
-      <div class="tt-note">${b.life_cat === 'na' ? 'нет полного набора данных' : 'относительный рейтинг, не безопасность'}</div>`;
+    valueHtml = `<div class="tt-value" style="color:${cat.color}">${cat.label}${b.life_score != null ? ' · ' + n2(b.life_score) + '/10 · ' + b.life_rank + '/83' : ''}</div>
+      <div class="tt-note">${b.life_cat === 'na' ? 'нет полного набора данных' : `профиль «${lifeProfileLabel()}» · место ${b.life_rank} из 83 · не оценка безопасности`}</div>`;
+  } else if (l.kind === 'flood') {
+    valueHtml = `<div class="tt-value">T100+: ${n1(b.flood_p100)} % площади</div>
+      <div class="tt-note">глубина >0,8 м: ${n1(b.flood_deep)} %</div>
+      <div class="tt-note">основная зона: ${esc(b.flood_dominant ? floodLevelLabel(b.flood_dominant) : 'нет зоны')}</div>
+      ${b.flood_max ? `<div class="tt-note">локально: ${esc(floodLevelLabel(b.flood_max))}</div>` : ''}`;
   } else if (l.kind === 'cat') {
     valueHtml = `<div class="tt-value">${esc(v || '—')}${v ? ' · 2023' : ''}</div>`;
   } else {
@@ -888,7 +994,7 @@ function webSection(b) {
   if (!n || !n.summary) return "";
   const srcs = (n.sources || []).map(k => W.sources && W.sources[k]).filter(Boolean);
   const isRed = b.life_cat === "red";
-  const labels = isRed ? ["Что плохо", "Что всё-таки есть"] : b.life_cat === "na" ? ["Плюсы", "Минусы"] : b.life_cat === "green" ? ["Почему хорошо", "Что не идеально"] : ["Плюсы", "Минусы"];
+  const labels = isRed ? ["Минусы по отзывам", "Плюсы по отзывам"] : b.life_cat === "na" ? ["Плюсы", "Минусы"] : b.life_cat === "green" ? ["Почему хорошо", "Что не идеально"] : ["Плюсы", "Минусы"];
   const first = isRed ? (n.minus || []) : (n.plus || []);
   const second = isRed ? (n.plus || []) : (n.minus || []);
   const list = arr => `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -934,8 +1040,8 @@ function renderDefaultPanel() {
       <p class="panel-foot">Из ${withVote} баррио с данными (всего ${BARRIOS.length}). Проценты на карте — доля голосов за победившую партию в июле 2023.</p>
     </div>`;
   } else {
-    const topLabel = l.kind === 'plan' ? 'Самые населённые' : l.kind === 'life' ? 'Выше всего по качеству жизни' : 'Выше всего по слою';
-    const bottomLabel = l.kind === 'plan' ? 'Меньше всего жителей' : l.kind === 'life' ? 'Ниже всего по качеству жизни' : 'Ниже всего по слою';
+    const topLabel = l.kind === 'plan' ? 'Самые населённые' : l.kind === 'life' ? 'Выше всего в рейтинге' : l.kind === 'flood' ? 'Наибольшая доля T100+' : 'Выше всего по слою';
+    const bottomLabel = l.kind === 'plan' ? 'Меньше всего жителей' : l.kind === 'life' ? 'Ниже всего в рейтинге' : l.kind === 'flood' ? 'Наименьшая доля T100+' : 'Ниже всего по слою';
     rankHtml = `<div class="panel-rank">
         <h3>${topLabel}</h3>
         ${top.map((b, i) => `<div class="rank-row"><span class="rk">${i + 1}</span><button type="button" data-jump="${b.id}">${esc(b.n)}</button><span class="rv">${esc(fmt(b))}</span></div>`).join('')}
@@ -951,7 +1057,7 @@ function renderDefaultPanel() {
     lifeSummary = `<div class="life-summary">
         ${['green', 'amber', 'red'].map(k => `<div class="life-summary-item life-${k}"><i></i><span>${LIFE[k].short}</span><b>${c[k]}</b></div>`).join('')}
       </div>
-      <p class="metric-note">Относительный рейтинг для жизни по данным 2024–2026. Это не оценка безопасности: официальной статистики преступности по баррио нет. <a href="#life-method">Как считается</a> · <a href="#life-why">Почему такие цвета</a>.</p>`;
+      <p class="metric-note">Профиль «${esc(lifeProfileLabel())}». Цвет — место в рейтинге (терцили), не абсолютная оценка и не безопасность. <a href="#life-method">Как считается</a> · <a href="#life-why">Почему такие цвета</a>.</p>`;
   }
   panel.innerHTML = `
     <div class="panel-empty">
@@ -1002,13 +1108,13 @@ function renderPanel() {
       <div><span>Население</span><b>${n0(b.pop2025_off)}</b><small>01.01.2025</small></div>
       <div><span>Рынок, €/мес.</span><b>${n0(b.market_rent_2026)}</b><small>оценка · III кв. 2026</small></div>
       <div><span>Доход</span><b>${euro(b.renta)}</b><small>на человека · 2024</small></div>
-      <div><span>Безработные</span><b>${n0(b.unemp2026)}</b><small>реестр · авг. 2026</small></div>
+      <div><span>Безработные</span><b>${n0(b.unemp2026)}</b><small>реестр · сент. 2026</small></div>
     </div>
 
     ${b.life_cat && b.life_cat !== 'na' ? `<div class="life-banner life-${b.life_cat}">
       <span class="lb-dot"></span>
-      <div class="lb-text"><span class="lb-kicker">Для жизни</span><b>${LIFE[b.life_cat].label}</b></div>
-      <span class="lb-score">${n1(b.life_score)}<small>/10</small></span>
+      <div class="lb-text"><span class="lb-kicker">Для жизни · ${esc(lifeProfileLabel())} · место ${b.life_rank} из 83</span><b>${LIFE[b.life_cat].label}</b></div>
+      <span class="lb-score">${n2(b.life_score)}<small>/10</small></span>
     </div>` : `<div class="life-banner life-na">
       <span class="lb-dot"></span>
       <div class="lb-text"><span class="lb-kicker">Для жизни</span><b>Нет полного набора данных</b></div>
@@ -1016,15 +1122,16 @@ function renderPanel() {
 
     <div class="panel-section">
       <h3>Для жизни</h3>
-      ${metric('Итоговый балл', b.life_score != null ? n1(b.life_score) + '/10' : '—', '2024–2026', '#life-method', 'is-total')}
+      ${metric('Итоговый балл', b.life_score != null ? n2(b.life_score) + '/10' : '—', '2024–2026', '#life-method', 'is-total')}
+      ${b.life_rank != null ? metric('Место в рейтинге', `${b.life_rank} из 83`, `профиль «${lifeProfileLabel()}»`, '#life-method') : ''}
       ${b.life_parts ? barList([
         ['Доход', b.life_parts.inc * 10, '#2f7d4f', n1(b.life_parts.inc)],
         ['Занятость', b.life_parts.job * 10, '#4f8a7a', n1(b.life_parts.job)],
-        ['Доступность', b.life_parts.aff * 10, '#c08a2e', n1(b.life_parts.aff)],
+        ['Аренда', b.life_parts.rent * 10, '#c08a2e', n1(b.life_parts.rent)],
         ['Сервисы и зелень', b.life_parts.am * 10, '#7b6a9a', n1(b.life_parts.am)],
-        ['Тишина', b.life_parts.quiet * 10, '#8a8f96', n1(b.life_parts.quiet)]
+        ['Мало баров', b.life_parts.quiet * 10, '#8a8f96', n1(b.life_parts.quiet)]
       ]) : '<p class="metric-note">Для этого баррио нет полного набора данных для расчёта.</p>'}
-      <p class="metric-note">Доход — 30 %, занятость — 25 %, доступность аренды — 20 %, сервисы и зелень — 15 %, тишина — 10 %. Балл относительный (0–10) и не является оценкой безопасности. <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
+      <p class="metric-note">Профиль «${esc(lifeProfileLabel())}»: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; цвет — место в рейтинге (терцили), не абсолютная оценка и не безопасность. Доход и занятость — характеристика района, а не личного дохода; аренда — абсолютная. <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
     </div>
 
     ${webSection(b)}
@@ -1039,7 +1146,7 @@ function renderPanel() {
       ${metric('Типичная площадь жилья', b.det?.sup ? n0(b.det.sup) + ' м²' : '—', '2024', SRC.serpavi)}
       ${metric('Доля дохода домохозяйства', b.effort_2026 != null ? n1(b.effort_2026) + ' %' : '—', 'оценка', SRC.ineIncome)}
       ${rentSeries.length > 1 ? sparkline(rentSeries, '#b8452a', '€') : ''}
-      <p class="metric-note">Рыночная цифра — оценка: цена округа (Brains RE, III кв. 2026) × соотношение цен баррио и округа в договорах 2024. Официальная — медиана заявленных договоров (SERPAVI), поэтому ниже рыночной.${b.market_fallback ? ' Для этого баррио используется цена округа.' : ''}</p>
+      <p class="metric-note">Рыночная цифра — оценка: цена округа (Brains RE, III кв. 2026) × соотношение цен баррио и округа в договорах 2024. Официальная — медиана заявленных договоров (SERPAVI), поэтому ниже рыночной.${b.market_fallback ? ' Для этого баррио цена €/м² и месячная оценка взяты по округу.' : ''}</p>
     </div>
 
     <div class="panel-section">
@@ -1063,8 +1170,8 @@ function renderPanel() {
       <h3>Доход и работа</h3>
       ${metric('Доход на человека', euro(b.renta), '2024', SRC.ineIncome, 'is-total')}
       ${metric('Доход домохозяйства', euro(b.det?.rh), '2024', SRC.ineIncome)}
-      ${metric('Зарегистрированные безработные', n0(b.unemp2026) + ' чел.', 'авг. 2026', SRC.paroXls)}
-      ${metric('Доля безработных среди 16–64', pct(b.unemp_share_2026), 'авг. 2026 · расчёт', SRC.paroXls)}
+      ${metric('Зарегистрированные безработные', n0(b.unemp2026) + ' чел.', 'сент. 2026', SRC.paroXls)}
+      ${metric('Доля безработных среди 16–64', pct(b.unemp_share_2026), 'сент. 2026 · расчёт', SRC.paroXls)}
       ${metric('Уровень безработицы (перепись)', pct(b.paro), '2021', SRC.census)}
       ${metric('Высшее образование', pct(b.est), '2021', SRC.census)}
       ${ing.length >= 5 ? `<div class="metric-note">Источники дохода, 2024:</div>${barList([
@@ -1094,13 +1201,23 @@ function renderPanel() {
 
     <div class="panel-section">
       <h3>Оценка баррио</h3>
-      ${metric('Индекс спокойствия', b.tranq ? n1(b.tranq) + '/10' : '—', '2025', SRC.barriometroMethod)}
+      ${metric('Индекс Barriómetro', b.tranq ? n1(b.tranq) + '/10' : '—', '2025', SRC.barriometroMethod)}
       ${metric('Общая оценка', b.nota ? n1(b.nota) + '/10' : '—', '2025', SRC.barriometroMethod)}
       ${b.det?.notas ? barList(Object.entries(b.det.notas).filter(([, v]) => typeof v === 'number').map(([k, v]) => [{
         renta: 'Доход', empleo: 'Занятость', transporte: 'Транспорт', servicios: 'Сервисы',
-        verde: 'Зелень', seguridad: 'Безопасность', tranquilidad: 'Спокойствие', precio: 'Цена'
+        verde: 'Зелень', seguridad: 'Безопасность', tranquilidad: 'Тишина', precio: 'Цена'
       }[k] || k, v * 10, '#7fa7a3', n1(v)])) : ''}
-      <p class="metric-note">Индекс «спокойствия» не измеряет преступность: он собран из дохода, безработицы, доли пособий и числа баров на км². Это сравнение районов, а не рейтинг опасности.</p>
+      <p class="metric-note">Индекс Barriómetro — сводный индекс 0–10 из дохода, безработицы, доли пособий и числа баров на км². <b>Он не измеряет преступность</b> и не является рейтингом опасности.</p>
+    </div>
+
+    <div class="panel-section">
+      <h3>Риск затопления</h3>
+      ${metric('Доля площади в зоне T100+', pct(b.flood_p100), 'PATRICOVA', SRC.patricova, 'is-total')}
+      ${metric('В зоне с глубиной >0,8 м (любой T)', pct(b.flood_deep), 'PATRICOVA', SRC.patricova)}
+      ${metric('В любой зоне до T500', pct(b.flood_p500), 'PATRICOVA', SRC.patricova)}
+      ${metric('Основная зона', b.flood_dominant ? floodLevelLabel(b.flood_dominant) : '—', 'по площади', SRC.patricova)}
+      ${metric('Локально самый высокий класс', b.flood_max ? floodLevelLabel(b.flood_max) : '—', 'наименьший T', SRC.patricova)}
+      <p class="metric-note">Модельная опасность PATRICOVA, не наблюдавшаяся DANA 2024. Доля считается по площади баррио, включая парки, поля и воду, а не по домам. Проверить адрес: <a href="${SRC.patricova}" target="_blank" rel="noopener">PATRICOVA</a> / <a href="${SRC.snczi}" target="_blank" rel="noopener">SNCZI</a>.${b.flood_n < 100 ? ' Малая площадь, оценка грубая.' : ''}</p>
     </div>
 
     <div class="panel-links">
@@ -1193,8 +1310,8 @@ $('#hero-stats').innerHTML = `
   </article>
   <article class="stat-card">
     <span class="stat-label">Зарегистрированная безработица</span>
-    <span class="stat-value">${n0(43034)}</span>
-    <span class="stat-sub">авг. 2026 · 9,7 % (EPA)</span>
+    <span class="stat-value">${n0(CITY.unempRegistered)}</span>
+    <span class="stat-sub">сент. 2026 · 42 801 по 86 баррио + 233 no consta</span>
     <span class="stat-src"><a href="${SRC.ayto}" target="_blank" rel="noopener">LABORA / EPA ↗</a></span>
   </article>
   <article class="stat-card is-dark">
@@ -1210,11 +1327,15 @@ const chgBadge = ch => {
   const cls = ch > 0 ? 'badge-up' : ch < 0 ? 'badge-down' : 'badge-flat';
   return `<span class="${cls}">${signedPct(ch)}</span>`;
 };
+const crimeByKey = Object.fromEntries(CRIME.categories.map(c => [c.key, c]));
+const theft = crimeByKey.theft;
+const burglary = crimeByKey.burglary;
+const burglaryHome = crimeByKey.burglary_home;
 $('#crime-hero').innerHTML = `
   <div class="crime-stat"><span>Всего преступлений</span><b>${n0(CRIME.total2026)}</b><small>январь–июнь 2026 · ${chgBadge(CRIME.change)} к 2025</small></div>
   <div class="crime-stat"><span>На 1 000 жителей</span><b>${n1(CRIME.rateH1_2026)}</b><small>за полгода · ${n1(CRIME.rateAnnual2026)} в год в пересчёте</small></div>
-  <div class="crime-stat"><span>Кражи (карманные и прочие)</span><b>${n0(11304)}</b><small>−2,0 % · самая массовая категория</small></div>
-  <div class="crime-stat"><span>Кражи со взломом</span><b>${n0(1274)}</b><small>+48,0 % · из них ${n0(812)} — из жилья</small></div>`;
+  <div class="crime-stat"><span>Кражи (карманные и прочие)</span><b>${n0(theft.v2026)}</b><small>${signedPct(theft.ch)} · самая массовая категория</small></div>
+  <div class="crime-stat"><span>Кражи со взломом</span><b>${n0(burglary.v2026)}</b><small>${signedPct(burglary.ch)} · из них ${n0(burglaryHome.v2026)} — из жилья</small></div>`;
 
 const crimeBarsData = CRIME.categories
   .filter(c => c.level === 2 || c.level === 3)
@@ -1241,7 +1362,7 @@ function lifeBadge(b) {
     return `<span class="life-badge life-na" title="Нет полного набора данных"><i></i>—</span>`;
   }
   const cat = lifeCat(b);
-  return `<span class="life-badge life-${b.life_cat}" title="${cat.label}"><i></i>${n1(b.life_score)}</span>`;
+  return `<span class="life-badge life-${b.life_cat}" title="${cat.label} · ${n2(b.life_score)}/10 · место ${b.life_rank} из 83"><i></i>${n2(b.life_score)}</span>`;
 }
 
 const COLS = [
@@ -1249,12 +1370,13 @@ const COLS = [
   { key: 'n', label: 'Баррио', src: null, align: 'left', fmt: v => v },
   { key: 'districtName', label: 'Округ', src: null, align: 'left', fmt: v => v },
   { key: 'life_score', label: 'Для жизни', src: '#life-method', render: b => lifeBadge(b) },
+  { key: 'flood_p100', label: 'Затопление T100, %', src: SRC.patricova, fmt: v => n1(v) + ' %' },
   { key: 'pop2025_off', label: 'Население 2025', src: SRC.barriosXls, fmt: n0 },
-  { key: 'market_m2_2026', label: 'Рынок €/м² Q3 2026', src: SRC.brains, fmt: v => n1(v) + ' €' },
+  { key: 'market_m2_2026', label: 'Рынок €/м² Q3 2026', src: SRC.brains, fmt: v => n1(v) + ' €', render: b => b.market_m2_2026 == null ? '—' : n1(b.market_m2_2026) + ' €' + (b.market_fallback ? '*' : '') },
   { key: 'm2', label: 'Офиц. €/м² 2024', src: SRC.serpavi, fmt: v => n1(v) + ' €' },
   { key: 'renta', label: 'Доход €/чел. 2024', src: SRC.ineIncome, fmt: euro },
-  { key: 'unemp2026', label: 'Безработные авг. 2026', src: SRC.paroXls, fmt: n0 },
-  { key: 'foreign_born_pct', label: 'Иностранцы 2025', src: SRC.barriosXls, fmt: pct },
+  { key: 'unemp2026', label: 'Безработные сент. 2026', src: SRC.paroXls, fmt: n0 },
+  { key: 'foreign_born_pct', label: 'Родились за границей 2025', src: SRC.barriosXls, fmt: pct },
   { key: 'avg_age_2025', label: 'Ср. возраст 2025', src: SRC.barriosXls, fmt: v => n1(v) },
   { key: 'dens2025', label: 'Плотность 2025', src: SRC.barriosXls, fmt: n0 }
 ];
@@ -1292,7 +1414,7 @@ function renderTable() {
   const rows = tableRows();
   $('#barrio-tbody').innerHTML = rows.map(b => `<tr data-id="${b.id}" class="${b.id === selectedId ? 'is-selected' : ''}">
     ${COLS.map(c => {
-      if (c.render) return `<td class="life-cell">${c.render(b)}</td>`;
+      if (c.render) return `<td class="${c.key === 'life_score' ? 'life-cell' : 'num'}">${c.render(b)}</td>`;
       const v = b[c.key];
       const txt = c.key === 'n' || c.key === 'districtName' ? esc(v) : (v === null || v === undefined || Number.isNaN(v) ? '—' : c.fmt(v));
       const cls = c.key === 'n' || c.key === 'districtName' ? '' : (c.key.includes('pct') ? 'pct-cell' : 'num');
@@ -1311,16 +1433,23 @@ $('#csv-btn').addEventListener('click', () => {
     ['code', 'Код'], ['n', 'Баррио'], ['districtName', 'Округ'], ['num', 'Номер'],
     ['pop2025_off', 'Население 2025'], ['market_m2_2026', 'Рынок €/м² Q3 2026'],
     ['market_rent_2026', 'Рынок €/мес оценка'], ['m2', 'Офиц. €/м² 2024'], ['alq', 'Медианный договор 2024'],
-    ['renta', 'Доход на человека 2024'], ['unemp2026', 'Безработные авг. 2026'],
+    ['renta', 'Доход на человека 2024'], ['unemp2026', 'Безработные сент. 2026'],
     ['unemp_share_2026', 'Доля 16-64 %'], ['paro', 'Безработица 2021 %'],
     ['foreign_born_pct', 'Родившиеся за границей 2025 %'], ['avg_age_2025', 'Средний возраст 2025'],
-    ['dens2025', 'Плотность 2025'], ['est', 'Высшее образование 2021 %'], ['tranq', 'Спокойствие 0-10'],
-    ['w23', 'Победитель 2023'], ['life_score', 'Балл «для жизни» 0-10'], ['life_cat', 'Категория «для жизни»']
+    ['dens2025', 'Плотность 2025'], ['est', 'Высшее образование 2021 %'], ['tranq', 'Индекс Barriómetro 0-10'],
+    ['w23', 'Победитель 2023'], ['life_score', 'Балл «для жизни» 0-10'], ['life_rank', 'Место «для жизни»'],
+    ['life_profile', 'Профиль «для жизни»'], ['life_cat', 'Категория «для жизни»'],
+    ['flood_p100', 'Затопление T100 %'], ['flood_deep', 'Затопление >0,8 м %'],
+    ['flood_p500', 'Затопление до T500 %'], ['flood_max', 'Затопление локально, класс'],
+    ['flood_dominant', 'Затопление основная зона, класс'], ['market_fallback', 'Рынок по округу']
   ];
-  const lifeRu = { green: 'Отличные для жизни', amber: 'Норм', red: 'Избегать', na: 'Нет данных' };
+  const lifeRu = { green: 'Верхняя треть', amber: 'Середина', red: 'Нижняя треть', na: 'Нет данных' };
   const lines = [cols.map(c => c[1]).join(';')];
   BARRIOS.forEach(b => lines.push(cols.map(([k]) => {
     if (k === 'life_cat') return lifeRu[b[k]] || '';
+    if (k === 'life_profile') return lifeProfileLabel();
+    if (k === 'market_fallback') return b[k] ? 'да' : '';
+    if (k === 'life_score') return b[k] == null ? '' : b[k].toFixed(2);
     const v = b[k];
     return v === null || v === undefined ? '' : String(v).replace(';', ',');
   }).join(';')));

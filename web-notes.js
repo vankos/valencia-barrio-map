@@ -16,8 +16,8 @@ window.WEB_NOTES = (() => {
     reddit_fav: { label: "Reddit r/valencia, любимые районы", url: "https://www.reddit.com/r/valencia/comments/1emwwyw/favorite_neighborhoods_to_live_in_valencia/" },
     reddit_good: { label: "Reddit r/valencia, хорошие районы", url: "https://www.reddit.com/r/valencia/comments/35hhxi/good_areas_to_live_in_valencia/" },
     reddit_tldr: { label: "Reddit, краткий гид по районам", url: "https://www.reddit.com/tldr/best-neighborhoods-in-valencia/" },
-    reddit_dangerous: { label: "Reddit r/valencia, «опасные» районы", url: "https://www.reddit.com/r/valencia/comments/1m3xf66/barrios_que_consider%C3%A9is_peligrosos/?tl=en" },
-    reddit_avoid: { label: "Reddit r/valencia, есть ли районы, которых избегать", url: "https://www.reddit.com/r/valencia/comments/1aumm28/is_there_really_any_neighbourhood_to_avoid/" },
+    reddit_dangerous: { label: "Reddit r/valencia, обсуждение безопасности районов", url: "https://www.reddit.com/r/valencia/comments/1m3xf66/barrios_que_consider%C3%A9is_peligrosos/?tl=en" },
+    reddit_avoid: { label: "Reddit r/valencia, обсуждение районов", url: "https://www.reddit.com/r/valencia/comments/1aumm28/is_there_really_any_neighbourhood_to_avoid/" },
     reddit_torrefiel: { label: "Reddit r/valencia, Torrefiel и Orriols", url: "https://www.reddit.com/r/valencia/comments/163jgw9/safety_of_torrefiel_and_orriols/" },
     reddit_orriols: { label: "Reddit r/valencia, Els Orriols", url: "https://www.reddit.com/r/valencia/comments/1b8zq5m/els_orriols/" },
     reddit_barrios: { label: "Reddit r/valencia, «плохие» районы", url: "https://www.reddit.com/r/valencia/comments/1s2g188/barrios_malos_o_peligrosos_por_valencia/" },
@@ -26,22 +26,22 @@ window.WEB_NOTES = (() => {
 
   const generic = {
     green: {
-      summary: "Зелёная группа — центральные, университетские и «местные» кварталы с высокими доходами и низкой безработицей. В обзорах их хвалят за центральность, школы, парки, кафе и безопасность; ругают за цены, шум и старый жилой фонд.",
+      summary: "Верхняя треть — центральные, университетские и «местные» кварталы с высокими доходами и низкой безработицей. В обзорах их хвалят за центральность, школы, парки и кафе; ругают за дорогие отдельные кварталы, туризм, шум и старый жилой фонд.",
       plus: ["Центр, Турия, метро и университеты рядом", "Больше школ, врачей, магазинов и зелени", "Ниже безработица и выше доходы"],
       minus: ["Дороже аренда и покупка", "В центре шумно: туристы, бары, дороги", "Много старых домов без лифта и парковки"],
       sources: ["homevested", "globexs", "valenciamove"]
     },
     amber: {
-      summary: "Жёлтая группа — «средняя Валенсия»: семейные и спальные кварталы, где цена, транспорт и повседневные сервисы сбалансированы. В обзорах хвалят соотношение цена/качество и местную жизнь, но отмечают меньше лоска, больше машин и смешанную репутацию отдельных улиц.",
-      plus: ["Аренда заметно дешевле зелёных районов", "Метро/трамвай и обычные магазины рядом", "Тише и «местнее», меньше туристов"],
+      summary: "Середина — «средняя Валенсия»: семейные и спальные кварталы, где цена, транспорт и повседневные сервисы сбалансированы. В обзорах хвалят соотношение цена/качество и местную жизнь, но отмечают меньше лоска, больше машин и смешанную репутацию отдельных улиц.",
+      plus: ["Аренда в среднем ниже, чем в верхней трети", "Метро/трамвай и обычные магазины рядом", "Тише и «местнее», меньше туристов"],
       minus: ["Доходы ниже, безработица выше средней", "Меньше зелени, сервисов и ухоженных улиц", "Есть кварталы с репутацией и шумом"],
       sources: ["valenciamove", "thinkspain", "reddit_fav"]
     },
     red: {
-      summary: "Красная группа — в основном периферийные, портовые и рабочие кварталы. По расчёту там ниже доходы, выше безработица и доля дохода на аренду, меньше сервисов. В интернете чаще пишут о запущенных улицах, шуме и отдельных кражах; но Валенсия в целом безопасна, и «красный» — не приговор.",
-      plus: ["Дешевле аренда и покупка", "Часто рядом море, порт или большие парки", "Сильная местная идентичность и простое соседство"],
-      minus: ["Ниже доходы и выше безработица", "Аренда съедает большую долю дохода", "Меньше сервисов; в отзывах — шум и отдельные проблемные улицы"],
-      sources: ["valenciamove", "idealista", "reddit_avoid", "safetyverdict"]
+      summary: "Нижняя треть — в основном периферийные, портовые и рабочие кварталы. По расчёту там ниже доходы и занятость, меньше сервисов, а нагрузка аренды выше из-за низких доходов; абсолютная аренда не ниже, чем в верхней трети. В интернете чаще пишут о запущенных улицах и шуме, но это мнения, а Валенсия в целом безопасна.",
+      plus: ["Часто рядом море, порт или большие парки", "Сильная местная идентичность и простое соседство"],
+      minus: ["Ниже доходы и занятость", "Выше нагрузка аренды при низких доходах", "Меньше сервисов; в отзывах — шум и отдельные проблемные улицы"],
+      sources: ["valenciamove", "idealista"]
     },
     na: {
       summary: "Небольшое баррио без полного набора данных; отдельных обзоров почти нет. Смотрите район в целом и проверяйте конкретную улицу.",
@@ -392,7 +392,7 @@ window.WEB_NOTES = (() => {
       sources: ["reddit_dangerous", "valenciamove"]
     },
     "les-tendetes": {
-      summary: "Рядом Турия и Campanar; в Reddit упоминается в списках «избегать», но район жилой. По расчёту — средний доход, безработица выше средней.",
+      summary: "Рядом Турия и Campanar; в Reddit упоминается в обсуждениях районов, но район жилой. По расчёту — средний доход, безработица выше средней.",
       plus: ["Турия", "Цена", "Транспорт"],
       minus: ["Репутация", "Мало сервисов", "Шум"],
       sources: ["reddit_dangerous", "valenciamove"]

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Валенсия по баррио — интерактивная карта 2026</title>
-<meta name="description" content="Интерактивная карта 87 баррио и 19 округов Валенсии: население, рыночная и официальная аренда, доходы, безработица, миграция, возраст, голосование и преступность. Данные 2024–2026 годов со ссылками на источники.">
+<meta name="description" content="Интерактивная карта 87 баррио и 19 округов Валенсии: население, рыночная и официальная аренда, доходы, безработица, миграция, возраст, голосование, преступность и риск затопления PATRICOVA. Данные 2015–2026 годов со ссылками на источники.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b8452a'/%3E%3Cpath d='M14 44c0-10 8-18 18-18s18 8 18 18' fill='none' stroke='%23fff3ea' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M32 44l10-13' stroke='%231d2430' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='44' r='4' fill='%231d2430'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -36,7 +36,7 @@
     <h1>Карта Валенсии<br><em>по баррио</em></h1>
     <p class="lede">Население, рыночная и официальная аренда, доходы, безработица, миграция, возраст, голосование и преступность. Мы собрали самые свежие официальные данные и заменили устаревшие цифры: у каждого показателя виден год и ссылка на источник.</p>
     <div class="stats-grid" id="hero-stats" aria-label="Главные показатели города"></div>
-    <p class="hero-foot">Сборка: 29 ноября 2026 · 87 баррио · 19 округов · 139 км² · <a href="#sources">все источники и методика</a></p>
+    <p class="hero-foot">Сборка: 29 ноября 2026 · 87 баррио · 19 округов · 134,6 км² · <a href="#sources">все источники и методика</a></p>
   </section>
 
   <section class="wrap section" id="map">
@@ -45,7 +45,7 @@
         <p class="kicker">Интерактивная карта</p>
         <h2>Выберите баррио</h2>
       </div>
-      <p class="section-lede">Наведите курсор, чтобы увидеть значение; нажмите, чтобы открыть карточку. Цвет слоя меняется по кнопкам. Слои «Аренда», «Доход», «Возраст» и «Иностранцы» можно листать по годам. Новый слой <b>«Для жизни»</b> красит баррио в три цвета — зелёный, жёлтый, красный — и фильтруется по группам. Подложка OSM с улицами и морем включается кнопкой «OSM».</p>
+      <p class="section-lede">Наведите курсор, чтобы увидеть значение; нажмите, чтобы открыть карточку. Цвет слоя меняется по кнопкам. Слои «Аренда», «Доход», «Возраст» и «Родились за границей» можно листать по годам. Слой <b>«Для жизни»</b> делит баррио на верхнюю, среднюю и нижнюю треть рейтинга; профиль «Баланс / Бюджет / Сервисы» меняет веса. Слой <b>«Затопление»</b> показывает долю площади в зоне PATRICOVA T100+. Подложка OSM с улицами и морем включается кнопкой «OSM».</p>
     </header>
 
     <div class="map-shell">
@@ -96,38 +96,39 @@
     <header class="section-head">
       <div>
         <p class="kicker">Фильтр «для жизни»</p>
-        <h2>Три цвета: отличные, норм, избегать</h2>
+        <h2>Верхняя, средняя и нижняя треть</h2>
       </div>
-      <p class="section-lede">Относительный рейтинг 83 баррио по свежим данным. Он помогает сравнить районы, но не заменяет личный выбор и не измеряет безопасность.</p>
+      <p class="section-lede">Относительный рейтинг 83 баррио по свежим данным. Цвет — место в рейтинге (терцили), а не абсолютная оценка и не безопасность.</p>
     </header>
     <div class="life-method-grid">
       <article class="life-method-card">
         <h3>Как считается балл</h3>
-        <p>Каждый компонент переводится в процентиль 0–10 среди 83 баррио с полным набором данных, затем складывается с весами:</p>
+        <p>Каждый компонент переводится в процентиль 0–10 среди 83 баррио с полным набором данных, затем складывается с весами. Процентиль считается по срединному рангу: <code>(меньше + 0,5 × равно) × 10 / 83</code>.</p>
         <ul class="life-weights">
-          <li><span>Доход на человека, 2024</span><b>30 %</b></li>
-          <li><span>Занятость (100 − доля безработных 16–64), август 2026</span><b>25 %</b></li>
-          <li><span>Доступность аренды (100 − доля дохода на аренду), III кв. 2026</span><b>20 %</b></li>
-          <li><span>Сервисы и зелень (транспорт, услуги, парки), 2025</span><b>15 %</b></li>
-          <li><span>Тишина (100 − бары/клубы на км²), 2025</span><b>10 %</b></li>
+          <li><span>Доход на человека, 2024</span><b>20 %</b></li>
+          <li><span>Занятость (100 − доля безработных 16–64), сентябрь 2026</span><b>15 %</b></li>
+          <li><span>Абсолютная рыночная аренда, €/мес., III кв. 2026</span><b>30 %</b></li>
+          <li><span>Сервисы и зелень (транспорт, услуги, парки), 2025</span><b>25 %</b></li>
+          <li><span>Мало баров и клубов на км² (плотность, не шум), 2025</span><b>10 %</b></li>
         </ul>
-        <p class="life-method-note">Источники: INE ADRH 2024, LABORA (август 2026), Brains RE (III кв. 2026), OpenStreetMap / Barriómetro. <a href="#sources">Все ссылки</a>.</p>
+        <p class="life-method-note">Источники: INE ADRH 2024, LABORA (сентябрь 2026), Brains RE (III кв. 2026), OpenStreetMap / Barriómetro. Балл показывается с двумя знаками. <a href="#sources">Все ссылки</a>.</p>
       </article>
       <article class="life-method-card">
-        <h3>Границы групп</h3>
+        <h3>Место, а не оценка</h3>
         <div class="life-thresholds">
-          <div class="life-threshold life-green"><b>6,0–10</b><span>Отличные для жизни</span><em>27 баррио</em></div>
-          <div class="life-threshold life-amber"><b>3,5–5,9</b><span>Норм</span><em>36 баррио</em></div>
-          <div class="life-threshold life-red"><b>0–3,4</b><span>Избегать</span><em>20 баррио</em></div>
+          <div class="life-threshold life-green"><b>1–28</b><span>Верхняя треть</span><em>28 баррио</em></div>
+          <div class="life-threshold life-amber"><b>29–56</b><span>Середина</span><em>28 баррио</em></div>
+          <div class="life-threshold life-red"><b>57–83</b><span>Нижняя треть</span><em>27 баррио</em></div>
           <div class="life-threshold life-na"><b>—</b><span>Нет полного набора данных</span><em>4 баррио</em></div>
         </div>
-        <p class="life-method-note">Балл — не «оценка района», а место в распределении по выбранным показателям. 4 небольших баррио (Benifaraig, Mauella, Les Cases de Bàrcena, El Saler) исключены из расчёта и показаны штриховкой.</p>
+        <p class="life-method-note">Границы — терцили по месту: 28 / 28 / 27. Если баррио попадает в верхнюю треть, но средняя оценка сервисов ниже 2/10, оно понижается до середины (защита от удалённых сёл без сервисов). 4 баррио (Benifaraig, Mauella, Les Cases de Bàrcena, El Saler) исключены и показаны штриховкой.</p>
       </article>
       <article class="life-method-card">
-        <h3>Что важно понимать</h3>
-        <p><b>«Избегать» не значит «опасно».</b> Это нижняя группа по качеству жизни среди баррио Валенсии. Официальной статистики преступности по баррио нет — МВД публикует только городской уровень.</p>
-        <p>В балл не входят: национальность и страна рождения, возраст, состав семьи, близость к морю, работа, друзья и личные предпочтения. Поэтому используйте фильтр как первый отбор, а не как приговор.</p>
-        <p class="life-method-note"><a href="#crime">Преступность в городе</a> · <a href="#sources">Источники</a></p>
+        <h3>Профили и оговорки</h3>
+        <p>Веса можно переключить в строке фильтра: <b>«Баланс»</b> (20 / 15 / 30 / 25 / 10), <b>«Бюджет»</b> (10 / 10 / 45 / 30 / 5), <b>«Сервисы»</b> (10 / 10 / 25 / 45 / 10). Порядок компонентов — доход, занятость, аренда, сервисы, мало баров. Карта, таблица, бейджи и карточка пересчитываются.</p>
+        <p><b>Цвет — место в рейтинге, не оценка безопасности.</b> Официальной статистики преступности по баррио нет — МВД публикует только городской уровень. Доход и занятость описывают район, а не личный доход жителя. Аренда взята абсолютная, поэтому профиль «Бюджет» заметно меняет картину: он сильнее наказывает дорогие баррио. «Мало баров» — плотность заведений на км², а не уровень шума.</p>
+        <p>В балл не входят национальность и страна рождения, возраст, состав семьи, близость к морю, работа, друзья и личные предпочтения. Отзывы в интернете — субъективные мнения, не статистика.</p>
+        <p class="life-method-note"><a href="#crime">Преступность в городе</a> · <a href="#life-why">Почему такие цвета</a> · <a href="#sources">Источники</a></p>
       </article>
     </div>
   </section>
@@ -138,52 +139,53 @@
         <p class="kicker">Почему такие цвета</p>
         <h2>Что за расчётом и что говорят в интернете</h2>
       </div>
-      <p class="section-lede">Средние по группам — по 83 баррио с полным набором данных. Отзывы — субъективные обзоры и обсуждения; они не заменяют официальную статистику и не являются оценкой безопасности.</p>
+      <p class="section-lede">Средние по группам — по 83 баррио с полным набором данных, профиль «Баланс». Отзывы — субъективные обзоры и обсуждения; они не заменяют официальную статистику и не являются оценкой безопасности.</p>
     </header>
+    <p class="metric-note" style="margin:0 0 14px">Средние ниже относятся к базовому профилю «Баланс». При выборе «Бюджет» или «Сервисы» цвета на карте, места и счётчики пересчитываются, а эти средние остаются базовыми.</p>
     <div class="life-why-grid">
       <article class="life-why-card life-green">
-        <div class="life-why-head"><span class="life-why-dot"></span><h3>Отличные для жизни</h3><b>27</b></div>
-        <p class="life-why-stats">Средние по группе: доход <b>22 629 €</b>, зарегистрированная безработица <b>5,3 %</b>, аренда <b>33,5 %</b> дохода, сервисы и зелень <b>5,4/10</b>.</p>
-        <h4>Почему отличные</h4>
+        <div class="life-why-head"><span class="life-why-dot"></span><h3>Верхняя треть</h3><b>28</b></div>
+        <p class="life-why-stats">Средние по группе: доход <b>19 675 €</b>, зарегистрированная безработица <b>6,8 %</b>, рыночная аренда <b>1 415 €/мес.</b>, аренда <b>35,9 %</b> дохода, сервисы и зелень <b>7,8/10</b>.</p>
+        <h4>Почему верхняя треть</h4>
         <ul>
-          <li>Выше доход и ниже безработица: 22,6 тыс. € на человека и 5,3 % против 16,9 тыс. € и 7,7 % по городу.</li>
-          <li>Аренда занимает меньшую долю дохода: 33,5 % против 39,5 % по городу.</li>
-          <li>Больше сервисов, школ и зелени; много кварталов в пешей доступности от центра и Турии.</li>
+          <li>Самые высокие доход и занятость среди трёх групп; сервисы и зелень — 7,8/10.</li>
+          <li>Аренда в среднем 1 415 €/мес. и занимает 35,9 % дохода — меньше, чем в нижней трети.</li>
+          <li>Больше школ, парков, транспорта и кварталов в пешей доступности от центра и Турии.</li>
         </ul>
         <h4>Что говорят в интернете</h4>
-        <p>Ruzafa хвалят за кафе, коворкинги и пешую доступность, но предупреждают о шуме, толпах и старых домах без лифта. Eixample и Pla del Remei — элегантные, центральные и безопасные, но дорогие. Extramurs и Arrancapins называют «местным секретом»: аутентично, центрально, без туристов. Pla del Real — тихий, зелёный и семейный.</p>
+        <p>Benimaclet хвалят за университеты, трамвай и цену, но отмечают студенческий шум; Patraix — за местную жизнь и цену; El Pla del Remei — элегантный центр, но дорогой; El Botànic и El Carme — исторический центр с сервисами, но туризм и шум; Natzaret — дешёвая аренда и сервисы, несмотря на низкие доходы.</p>
         <p class="life-why-src">Источники: <a href="https://homevested.es/best-areas-to-live-in-valencia-in-2026-local-guide-pros-cons/" target="_blank" rel="noopener">Homevested</a> · <a href="https://www.globexs.com/expats-in-spain/best-neighborhoods-in-valencia-for-expats-in-2026-where-to-live/" target="_blank" rel="noopener">Globexs</a> · <a href="https://valenciamove.com/best-neighborhoods-valencia/" target="_blank" rel="noopener">ValenciaMove</a> · <a href="https://www.reddit.com/r/valencia/comments/1emwwyw/favorite_neighborhoods_to_live_in_valencia/" target="_blank" rel="noopener">Reddit</a></p>
       </article>
       <article class="life-why-card life-amber">
-        <div class="life-why-head"><span class="life-why-dot"></span><h3>Норм</h3><b>36</b></div>
-        <p class="life-why-stats">Средние по группе: доход <b>15 702 €</b>, зарегистрированная безработица <b>7,9 %</b>, аренда <b>39,8 %</b> дохода, сервисы и зелень <b>5,0/10</b>.</p>
+        <div class="life-why-head"><span class="life-why-dot"></span><h3>Середина</h3><b>28</b></div>
+        <p class="life-why-stats">Средние по группе: доход <b>17 487 €</b>, зарегистрированная безработица <b>7,5 %</b>, рыночная аренда <b>1 351 €/мес.</b>, аренда <b>38,1 %</b> дохода, сервисы и зелень <b>4,8/10</b>.</p>
         <h4>Плюсы</h4>
         <ul>
-          <li>Заметно дешевле зелёных районов; часто это семейные и спальные кварталы.</li>
-          <li>Метро/трамвай, рынки и обычные сервисы рядом; тише, чем в центре.</li>
-          <li>Хорошее соотношение цена/качество и «местная» жизнь без туристов.</li>
+          <li>Самая низкая абсолютная аренда среди трёх групп — 1 351 €/мес. в среднем.</li>
+          <li>Часто это семейные и спальные кварталы с метро, рынками и обычными сервисами рядом.</li>
+          <li>Меньше баров и туристического потока, чем в центре; это не измерение шума.</li>
         </ul>
         <h4>Минусы</h4>
         <ul>
-          <li>Доходы ниже, безработица выше средней; аренда занимает около 40 % дохода.</li>
-          <li>Меньше зелени, ухоженных улиц и «атмосферных» мест.</li>
+          <li>Доходы ниже, безработица выше, чем в верхней трети; нагрузка аренды — 38,1 %.</li>
+          <li>Меньше зелени, ухоженных улиц и «атмосферных» мест: сервисы и зелень — 4,8/10.</li>
           <li>Репутация очень разная по улицам: от тихих семейных до проблемных.</li>
         </ul>
-        <p>В интернете: Patraix хвалят за цену и местную жизнь; Campanar — за новые дома, парки и семьи, но отмечают кражи в новых кварталах; Benicalap — за цену и обновление, но упоминают кражи в парках; Algirós и Benimaclet — за университеты, трамвай и цену, но отмечают студенческий шум.</p>
+        <p>В интернете: Russafa хвалят за кафе, коворкинги и пешую доступность, но предупреждают о шуме и толпах; Campanar — за новые дома и парки, но отмечают отдельные бытовые проблемы; El Perellonet и Massarojos — за дешёвую аренду, но почти нет сервисов; La Xerea и La Seu — центр, но дорогая аренда.</p>
         <p class="life-why-src">Источники: <a href="https://valenciamove.com/best-neighborhoods-valencia/" target="_blank" rel="noopener">ValenciaMove</a> · <a href="https://www.thinkspain.com/information/living-in-spain/the-best-neighbourhoods-in-valencia-for-expats" target="_blank" rel="noopener">ThinkSpain</a> · <a href="https://www.idealista.com/en/news/lifestyle-in-spain/2026/02/24/881238-the-most-dangerous-neighbourhoods-in-valencia" target="_blank" rel="noopener">idealista/news</a> · <a href="https://www.reddit.com/r/valencia/comments/1emwwyw/favorite_neighborhoods_to_live_in_valencia/" target="_blank" rel="noopener">Reddit</a></p>
       </article>
       <article class="life-why-card life-red">
-        <div class="life-why-head"><span class="life-why-dot"></span><h3>Избегать</h3><b>20</b></div>
-        <p class="life-why-stats">Средние по группе: доход <b>13 056 €</b>, зарегистрированная безработица <b>10,0 %</b>, аренда <b>45,6 %</b> дохода, сервисы и зелень <b>4,4/10</b>.</p>
-        <h4>Что плохо по расчёту</h4>
+        <div class="life-why-head"><span class="life-why-dot"></span><h3>Нижняя треть</h3><b>27</b></div>
+        <p class="life-why-stats">Средние по группе: доход <b>14 699 €</b>, зарегистрированная безработица <b>8,5 %</b>, рыночная аренда <b>1 436 €/мес.</b>, аренда <b>43,6 %</b> дохода, сервисы и зелень <b>2,4/10</b>.</p>
+        <h4>Что показывает расчёт</h4>
         <ul>
-          <li>Самые низкие доходы и самая высокая зарегистрированная безработица.</li>
-          <li>Аренда съедает почти половину дохода домохозяйства — меньше запаса и хуже доступность.</li>
-          <li>Меньше сервисов, зелени и ухоженных общественных пространств.</li>
+          <li>Самые низкие доходы и самая высокая зарегистрированная безработица среди трёх групп.</li>
+          <li>Мало сервисов, зелени и повседневных услуг: 2,4/10 — самый низкий показатель.</li>
+          <li>Абсолютная аренда не ниже, чем в верхней трети: 1 436 € против 1 415 €. Нагрузка 43,6 % возникает из-за низких доходов, а не из-за низкой аренды.</li>
         </ul>
         <h4>Что пишут в интернете</h4>
-        <p>В отчётах и обзорах чаще упоминают запущенные улицы, шум, кражи и отдельные конфликтные кварталы. El Cabanyal, Els Orriols, Nazaret и Malvarrosa фигурируют в числе районов с наибольшим числом происшествий (idealista/news, февраль 2026). В Reddit жалуются на конкретные улицы и наркопритоны, но жители тех же районов защищают их от стигмы. Валенсия в целом безопасна; «красный» — это нижняя группа по качеству жизни, а не «зона, куда нельзя».</p>
-        <p class="life-why-src">Источники: <a href="https://www.idealista.com/en/news/lifestyle-in-spain/2026/02/24/881238-the-most-dangerous-neighbourhoods-in-valencia" target="_blank" rel="noopener">idealista/news</a> · <a href="https://www.reddit.com/r/valencia/comments/1s2g188/barrios_malos_o_peligrosos_por_valencia/" target="_blank" rel="noopener">Reddit, «плохие» районы</a> · <a href="https://safetyverdict.com/spain/valencia/valencia-areas-to-avoid" target="_blank" rel="noopener">SafetyVerdict</a> · <a href="https://valenciamove.com/best-neighborhoods-valencia/" target="_blank" rel="noopener">ValenciaMove</a></p>
+        <p>В отзывах и Reddit чаще упоминают запущенные улицы, шум и отдельные конфликтные кварталы; жители тех же районов возражают против стигмы. Это мнения, а не статистика. Валенсия в целом безопасна, а нижняя треть — место в рейтинге по доходу, занятости и сервисам, не «зона, куда нельзя». Официальной статистики преступности по баррио нет.</p>
+        <p class="life-why-src">Источники: <a href="https://www.reddit.com/r/valencia/comments/1s2g188/barrios_malos_o_peligrosos_por_valencia/" target="_blank" rel="noopener">Reddit, обсуждение районов</a> · <a href="https://valenciamove.com/best-neighborhoods-valencia/" target="_blank" rel="noopener">ValenciaMove</a> · <a href="https://www.idealista.com/en/news/lifestyle-in-spain/2026/02/24/881238-the-most-dangerous-neighbourhoods-in-valencia" target="_blank" rel="noopener">idealista/news</a></p>
       </article>
     </div>
   </section>
@@ -215,7 +217,7 @@
     </div>
     <div class="callout callout-warn">
       <strong>Почему на карте нет слоя «преступность по баррио»</strong>
-      <p>МВД публикует баланс по муниципалитетам, а не по районам. Мэрия Валенсии и местная полиция также не публикуют регулярную статистику правонарушений по баррио. Поэтому любой «рейтинг опасных баррио» был бы авторской оценкой, а не официальным показателем. Мы показываем городской уровень преступности, а на карте — отдельный индекс «спокойствия»; он <em>не</em> измеряет преступность, и это прямо написано в его подписи.</p>
+      <p>МВД публикует баланс по муниципалитетам, а не по районам. Мэрия Валенсии и местная полиция также не публикуют регулярную статистику правонарушений по баррио. Поэтому любой «рейтинг опасных баррио» был бы авторской оценкой, а не официальным показателем. Мы показываем городской уровень преступности, а на карте — отдельный индекс Barriómetro; он <em>не</em> измеряет преступность, и это прямо написано в его подписи.</p>
     </div>
   </section>
 
@@ -235,13 +237,14 @@
           <tr><td>Население по баррио</td><td class="num">844 424 (сумма 87)</td><td><span class="year-pill">01.01.2025</span></td><td><a href="https://www.valencia.es/estadistica/inf_dtba/2026/Barrios2026.zip" target="_blank" rel="noopener">Padró per barris (XLSX)</a></td></tr>
           <tr><td>Рыночная аренда (предложение)</td><td class="num">16,32 €/м² · 1 593 €/мес.</td><td><span class="year-pill">III кв. 2026</span></td><td><a href="https://brainsre.news/alquiler-piso-valencia/" target="_blank" rel="noopener">Brains RE</a></td></tr>
           <tr><td>Официальная аренда по договорам</td><td class="num">≈ 8,1 €/м² <small>средневзв.</small></td><td><span class="year-pill">2024</span></td><td><a href="https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi" target="_blank" rel="noopener">SERPAVI, MIVAU</a></td></tr>
-          <tr><td>Доход на человека</td><td class="num">16 944 €</td><td><span class="year-pill">2024</span></td><td><a href="https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254736177088&menu=ultiDatos&idp=1254735976608" target="_blank" rel="noopener">INE, ADRH (опубл. 15.10.2026)</a></td></tr>
-          <tr><td>Зарегистрированные безработные</td><td class="num">43 034</td><td><span class="year-pill">август 2026</span></td><td><a href="https://www.valencia.es/estadistica/UltDatos/PARO_DTBA_cast.xlsx" target="_blank" rel="noopener">LABORA / Oficina d’Estadística</a></td></tr>
-          <tr><td>Иностранцы и родившиеся за границей</td><td class="num">по баррио</td><td><span class="year-pill">2025</span></td><td><a href="https://www.valencia.es/estadistica/inf_dtba/2026/Barrios2026.zip" target="_blank" rel="noopener">Padrón 2025</a></td></tr>
+          <tr><td>Доход на человека</td><td class="num">16 944 €</td><td><span class="year-pill">2024</span></td><td><a href="https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254736177088&menu=ultiDatos&idp=1254735976608" target="_blank" rel="noopener">INE, ADRH (опубл. 19.10.2026)</a></td></tr>
+          <tr><td>Зарегистрированные безработные</td><td class="num">43 034 <small>42 801 по 86 баррио + 233 no consta</small></td><td><span class="year-pill">сентябрь 2026</span></td><td><a href="https://www.valencia.es/estadistica/UltDatos/PARO_DTBA_cast.xlsx" target="_blank" rel="noopener">LABORA / Oficina d’Estadística</a></td></tr>
+          <tr><td>Родились за границей</td><td class="num">по баррио</td><td><span class="year-pill">2025</span></td><td><a href="https://www.valencia.es/estadistica/inf_dtba/2026/Barrios2026.zip" target="_blank" rel="noopener">Padrón 2025</a></td></tr>
           <tr><td>Средний возраст (расчёт по группам)</td><td class="num">по баррио</td><td><span class="year-pill">2025</span></td><td><a href="https://www.valencia.es/estadistica/inf_dtba/2026/Barrios2026.zip" target="_blank" rel="noopener">Padrón 2025</a></td></tr>
           <tr><td>Высшее образование / безработица (перепись)</td><td class="num">по баррио</td><td><span class="year-pill">2021</span></td><td><a href="https://www.ine.es/censos2021/" target="_blank" rel="noopener">Censo 2021, INE</a></td></tr>
           <tr><td>Итоги выборов в Конгресс</td><td class="num">по баррио</td><td><span class="year-pill">июль 2023</span></td><td><a href="https://infoelectoral.interior.gob.es/" target="_blank" rel="noopener">Infoelectoral</a></td></tr>
           <tr><td>Преступность</td><td class="num">30 912 · 36,0 на 1 000</td><td><span class="year-pill">I полугодие 2026</span></td><td><a href="https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/balances" target="_blank" rel="noopener">Ministerio del Interior</a></td></tr>
+          <tr><td>Затопление (PATRICOVA)</td><td>доля площади в зоне T100+ по баррио</td><td><span class="year-pill">модель, ред. 2015; доступ 2026</span></td><td><a href="https://mediambient.gva.es/es/web/planificacion-territorial-e-infraestructura-verde/cartografia-del-patricova" target="_blank" rel="noopener">PATRICOVA, Generalitat Valenciana</a></td></tr>
         </tbody>
       </table>
     </div>
@@ -252,11 +255,16 @@
       </div>
       <div class="note-card">
         <h3>Почему безработица 2026, а не 2021</h3>
-        <p>Перепись 2021 года — последняя, где есть уровень безработицы по баррио. Но реестр LABORA обновляется ежемесячно и даёт число зарегистрированных безработных по баррио. Мы показываем оба показателя: свежий счётчик (август 2026) и старый официальный уровень (2021).</p>
+        <p>Перепись 2021 года — последняя, где есть уровень безработицы по баррио. Но реестр LABORA обновляется ежемесячно и даёт число зарегистрированных безработных по баррио. Мы показываем оба показателя: свежий счётчик (сентябрь 2026) и старый официальный уровень (2021).</p>
       </div>
       <div class="note-card">
         <h3>Выборы 29 ноября 2026</h3>
         <p>Сегодня в Испании проходят всеобщие выборы. На момент сборки карты их результаты ещё не опубликованы, поэтому слой голосования показывает последние <em>подсчитанные</em> выборы — июль 2023. Свежие итоги можно смотреть на <a href="https://infoelectoral.interior.gob.es/" target="_blank" rel="noopener">Infoelectoral</a>.</p>
+      </div>
+      <div class="note-card">
+        <h3>Почему затопление отдельно</h3>
+        <p>T=25, 100 и 500 лет — расчётные сценарии PATRICOVA, а не прогноз и не наблюдавшаяся DANA 2024. Доля площади ≠ доля домов: в неё входят парки, поля и вода. «0» не означает отсутствие риска.</p>
+        <p>Проверяйте конкретный адрес в официальных визорах: <a href="https://mediambient.gva.es/es/web/planificacion-territorial-e-infraestructura-verde/cartografia-del-patricova" target="_blank" rel="noopener">PATRICOVA</a> · <a href="https://gis.miteco.gob.es/web/snczi/index.html" target="_blank" rel="noopener">SNCZI</a>.</p>
       </div>
     </div>
   </section>
@@ -283,7 +291,7 @@
       </table>
       <p class="empty" id="table-empty" hidden>Ничего не найдено.</p>
     </div>
-    <p class="table-foot">Аренда «рынок» — оценка для баррио: цена предложения округа (Brains RE, III кв. 2026) × соотношение официальных цен баррио и округа (SERPAVI, 2024). Для баррио меньше 1 500 жителей используется цена округа. Это ориентир, а не оферта.</p>
+    <p class="table-foot">Аренда «рынок» — оценка для баррио: цена предложения округа (Brains RE, III кв. 2026) × соотношение официальных цен баррио и округа (SERPAVI, 2024). Для 10 баррио меньше 1 500 жителей или без своей записи SERPAVI цена и месячная оценка взяты по округу — они отмечены звёздочкой (*): Beniferri, Benifaraig, Borbotó, Mauella, Les Cases de Bàrcena, Carpesa, Poble Nou, El Palmar, El Saler, El Forn d’Alcedo. Это ориентир, а не оферта.</p>
   </section>
 
   <section class="wrap section" id="sources">
@@ -307,7 +315,7 @@
       </article>
       <article class="source-card">
         <h3>Доход</h3>
-        <p>INE, Atlas de Distribución de Renta de los Hogares (ADRH), 2024, по секциям переписи; агрегировано по баррио. Опубликовано 15.10.2026.</p>
+        <p>INE, Atlas de Distribución de Renta de los Hogares (ADRH), 2024, по секциям переписи; агрегировано по баррио. Опубликовано 19.10.2026.</p>
         <ul>
           <li><a href="https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254736177088&menu=ultiDatos&idp=1254735976608" target="_blank" rel="noopener">INE — ADRH, últimos datos</a></li>
         </ul>
@@ -321,16 +329,16 @@
           <li><a href="https://brainsre.news/alquiler-piso-valencia/" target="_blank" rel="noopener">Brains RE — аренда в Валенсии, Q3 2026</a></li>
           <li><a href="https://www.idealista.com/valoracion-de-inmuebles/valencia-valencia" target="_blank" rel="noopener">Idealista — оценка, октябрь 2026</a></li>
         </ul>
-        <p class="method">Оценка рынка для баррио: <code>цена округа (Q3 2026) × (офиц. €/м² баррио ÷ средневзвешенная офиц. €/м² округа, 2024)</code>. Месячная аренда — оценка × типичная площадь жилья баррио. Для баррио &lt; 1 500 жителей и без своей записи SERPAVI берётся цена округа. Это оценка, а не котировка.</p>
+        <p class="method">Оценка рынка для баррио: <code>цена округа (Q3 2026) × (офиц. €/м² баррио ÷ средневзвешенная офиц. €/м² округа, 2024)</code>. Месячная аренда — оценка × типичная площадь жилья баррио. Для 10 баррио &lt; 1 500 жителей или без своей записи SERPAVI цена €/м² и месячная оценка берутся по округу (в таблице отмечены *). Это оценка, а не котировка.</p>
       </article>
       <article class="source-card">
         <h3>Безработица и образование</h3>
-        <p>Реестр LABORA / Oficina d’Estadística: зарегистрированные безработные по баррио, август 2026. Уровень безработицы и высшее образование — Censo 2021 (последний разрез по баррио).</p>
+        <p>Реестр LABORA / Oficina d’Estadística: зарегистрированные безработные по баррио, сентябрь 2026. Городской итог — 43 034: 42 801 по 86 баррио + 233 «no consta». Уровень безработицы и высшее образование — Censo 2021 (последний разрез по баррио).</p>
         <ul>
-          <li><a href="https://www.valencia.es/estadistica/UltDatos/PARO_DTBA_cast.xlsx" target="_blank" rel="noopener">Paro registrado por distritos y barrios, agosto 2026 (XLSX)</a></li>
+          <li><a href="https://www.valencia.es/estadistica/UltDatos/PARO_DTBA_cast.xlsx" target="_blank" rel="noopener">Paro registrado por distritos y barrios, septiembre 2026 (XLSX)</a></li>
           <li><a href="https://www.ine.es/censos2021/" target="_blank" rel="noopener">INE — Censo 2021</a></li>
         </ul>
-        <p class="method">«Доля безработных среди жителей 16–64» = зарегистрированные безработные (авг. 2026) ÷ население 16–64 (падрон 2025). Это не уровень безработицы (он считается от рабочей силы), поэтому подписан отдельно.</p>
+        <p class="method">«Доля безработных среди жителей 16–64» = зарегистрированные безработные (сент. 2026) ÷ население 16–64 (падрон 2025). Это не уровень безработицы (он считается от рабочей силы), поэтому подписан отдельно.</p>
       </article>
       <article class="source-card">
         <h3>Преступность</h3>
@@ -360,12 +368,12 @@
       </article>
       <article class="source-card">
         <h3>Фильтр «Для жизни»</h3>
-        <p>Локальный относительный балл 0–10: доход 30 %, занятость 25 %, доступность аренды 20 %, сервисы и зелень 15 %, тишина 10 %. Процентили по 83 баррио; 4 баррио без полного набора данных.</p>
-        <p class="method">Это не официальный рейтинг и не оценка безопасности. <a href="#life-method">Формула, границы и оговорки</a> · <a href="#life-why">почему такие цвета</a>. Отзывы: Homevested, Globexs, ValenciaMove, idealista/news, Reddit, ThinkSpain, SafetyVerdict — субъективные мнения, не официальная статистика.</p>
+        <p>Локальный относительный балл 0–10: доход 20 %, занятость 15 %, абсолютная аренда 30 %, сервисы и зелень 25 %, мало баров 10 %. Процентили по 83 баррио; цвет — терцили по месту (28 / 28 / 27); 4 баррио без полного набора данных. Профили «Баланс / Бюджет / Сервисы» меняют веса.</p>
+        <p class="method">Это не официальный рейтинг и не оценка безопасности. <a href="#life-method">Формула, границы и оговорки</a> · <a href="#life-why">почему такие цвета</a>. Отзывы: Homevested, Globexs, ValenciaMove, idealista/news, Reddit, ThinkSpain — субъективные мнения, не официальная статистика.</p>
       </article>
       <article class="source-card">
-        <h3>Что означает «спокойствие»</h3>
-        <p>Индекс 0–10 из открытого набора Barriómetro: доход, безработица, доля пособий в доходах и число баров/клубов на км². <b>Он не измеряет преступность</b> и не говорит, что баррио опасен.</p>
+        <h3>Индекс Barriómetro</h3>
+        <p>Сводный индекс 0–10 из открытого набора Barriómetro: доход, безработица, доля пособий в доходах и число баров/клубов на км². <b>Он не измеряет преступность</b> и не говорит, что баррио опасен.</p>
         <p class="method">Мы оставили его как отдельный слой и подписали, чтобы не путать с криминальной статистикой. Для преступности используйте городской блок выше.</p>
       </article>
     </div>
@@ -378,7 +386,7 @@
       <p class="footer-brand">Валенсия · баррио</p>
       <p class="muted">Локальная интерактивная карта. Работает без интернета, кроме перехода по ссылкам на источники.</p>
     </div>
-    <p class="footer-meta">Собрано 29.11.2026 · данные 2021–2026 · <a href="#sources">источники</a></p>
+    <p class="footer-meta">Собрано 29.11.2026 · данные 2015–2026 · <a href="#sources">источники</a></p>
   </div>
 </footer>
 
