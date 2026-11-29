@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Валенсия по баррио — интерактивная карта 2026</title>
-<meta name="description" content="Интерактивная карта 87 баррио и 19 округов Валенсии: население, рыночная и официальная аренда, доходы, безработица, миграция, возраст, голосование, преступность и риск затопления PATRICOVA. Данные 2015–2026 годов со ссылками на источники.">
+<meta name="description" content="Интерактивная карта 87 баррио и 19 округов Валенсии: население, рыночная и официальная аренда, доходы, безработица, миграция, возраст, голосование, преступность, шум END и риск затопления PATRICOVA. Данные 2015–2026 годов со ссылками на источники.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b8452a'/%3E%3Cpath d='M14 44c0-10 8-18 18-18s18 8 18 18' fill='none' stroke='%23fff3ea' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M32 44l10-13' stroke='%231d2430' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='44' r='4' fill='%231d2430'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -45,7 +45,7 @@
         <p class="kicker">Интерактивная карта</p>
         <h2>Выберите баррио</h2>
       </div>
-      <p class="section-lede">Наведите курсор, чтобы увидеть значение; нажмите, чтобы открыть карточку. Цвет слоя меняется по кнопкам. Слои «Аренда», «Доход», «Возраст» и «Родились за границей» можно листать по годам. Слой <b>«Для жизни»</b> делит баррио на верхнюю, среднюю и нижнюю треть рейтинга; профиль «Баланс / Бюджет / Сервисы» меняет веса, а пунктирная граница отмечает баррио, чей цвет меняется при сдвиге весов на ±5 п.п. Слой <b>«Затопление»</b> показывает долю площади в зоне PATRICOVA T100+. Подложка OSM с улицами и морем включается кнопкой «OSM».</p>
+      <p class="section-lede">Наведите курсор, чтобы увидеть значение; нажмите, чтобы открыть карточку. Цвет слоя меняется по кнопкам. Слои «Аренда», «Доход», «Возраст» и «Родились за границей» можно листать по годам. Слой <b>«Для жизни»</b> делит баррио на верхнюю, среднюю и нижнюю треть рейтинга; профиль «Баланс / Бюджет / Сервисы» меняет веса, а пунктирная граница отмечает баррио, чей цвет меняется при сдвиге весов на ±5 п.п. Слой <b>«Шум»</b> — доля площади под контурами ≥65 дБ Lden (END, 2022). Слой <b>«Затопление»</b> показывает долю площади в зоне PATRICOVA T100+. Подложка OSM с улицами и морем включается кнопкой «OSM».</p>
     </header>
 
     <div class="map-shell">
@@ -127,6 +127,7 @@
         <p>Веса можно переключить в строке фильтра: <b>«Баланс»</b> (35 / 30 / 25 / 10), <b>«Бюджет»</b> (15 / 55 / 25 / 5), <b>«Сервисы»</b> (10 / 25 / 55 / 10). Порядок компонентов — доход и занятость, цена аренды, сервисы, мало баров. Карта, таблица, бейджи и карточка пересчитываются.</p>
         <p><b>Цвет — место в рейтинге, не оценка безопасности.</b> Официальной статистики преступности по баррио нет — МВД публикует только городской уровень. Доход и занятость описывают район, а не личный доход жителя. Аренда берётся за м², а не в месяц, чтобы сравнивать одинаковые квартиры; месячная оценка остаётся в карточке. «Мало баров» — плотность заведений на км², а не уровень шума.</p>
         <p>В балл не входят национальность и страна рождения, возраст, состав семьи, близость к морю, работа, друзья и личные предпочтения. Отзывы в интернете — субъективные мнения, не статистика.</p>
+        <p class="life-method-note">Шум (END, 2022) идёт отдельным слоем и в балл пока не входит.</p>
         <p class="life-method-note"><a href="#crime">Преступность в городе</a> · <a href="#life-why">Почему такие цвета</a> · <a href="#sources">Источники</a></p>
       </article>
     </div>
@@ -244,6 +245,7 @@
           <tr><td>Итоги выборов в Конгресс</td><td class="num">по баррио</td><td><span class="year-pill">июль 2023</span></td><td><a href="https://infoelectoral.interior.gob.es/" target="_blank" rel="noopener">Infoelectoral</a></td></tr>
           <tr><td>Преступность</td><td class="num">30 912 · 36,0 на 1 000</td><td><span class="year-pill">I полугодие 2026</span></td><td><a href="https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/balances" target="_blank" rel="noopener">Ministerio del Interior</a></td></tr>
           <tr><td>Затопление (PATRICOVA)</td><td>доля площади в зоне T100+ по баррио</td><td><span class="year-pill">модель, ред. 2015; доступ 2026</span></td><td><a href="https://mediambient.gva.es/es/web/planificacion-territorial-e-infraestructura-verde/cartografia-del-patricova" target="_blank" rel="noopener">PATRICOVA, Generalitat Valenciana</a></td></tr>
+          <tr><td>Шум</td><td>доля площади ≥65 дБ Lden / ≥55 дБ Ln по баррио</td><td><span class="year-pill">2022 (END, 4-я фаза)</span></td><td><a href="https://sicaweb.miteco.gob.es/consulta-de-mapas-de-rudio/4a-fase/" target="_blank" rel="noopener">SICA / MITECO</a></td></tr>
         </tbody>
       </table>
     </div>
@@ -355,6 +357,15 @@
           <li><a href="https://infoelectoral.interior.gob.es/" target="_blank" rel="noopener">Infoelectoral — результаты</a></li>
         </ul>
         <p class="method">29.11.2026 проходят новые всеобщие выборы; их результаты на момент сборки не опубликованы. Слой показывает последние подсчитанные выборы и будет обновлён после публикации.</p>
+      </article>
+      <article class="source-card">
+        <h3>Шум</h3>
+        <p>Официальные стратегические карты шума (END/MER), 4-я фаза, 2022: SICA / MITECO и Ajuntament de València. Использован агрегированный слой города <code>SPA_DF4_8_4F_AGG_AytVAL_2022</code>.</p>
+        <ul>
+          <li><a href="https://sicaweb.miteco.gob.es/consulta-de-mapas-de-rudio/4a-fase/" target="_blank" rel="noopener">SICA — карты шума, 4-я фаза</a></li>
+          <li><a href="https://sicaweb.miteco.gob.es/datos-geoespaciales/4a-fase/" target="_blank" rel="noopener">SICA — геоданные, 4-я фаза</a></li>
+        </ul>
+        <p class="method">Полигоны контуров Lden (24 ч) и Ln (ночь) пересечены с границами баррио площадным способом. Показаны доли площади ≥65 дБ Lden и ≥55 дБ Ln — это доля площади, а не жителей; у баррио с портом или промзоной бытовой шум может быть завышен. Покрытие контурами ниже 90 % отмечено в карточке как частичное. В балл «Для жизни» шум пока не входит.</p>
       </article>
       <article class="source-card">
         <h3>Границы и фото</h3>

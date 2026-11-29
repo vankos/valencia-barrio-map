@@ -41,7 +41,8 @@ const SRC = {
   barriometro: 'https://www.barriometro.com/valencia/mapa/',
   barriometroMethod: 'https://www.barriometro.com/metodologia/',
   patricova: 'https://mediambient.gva.es/es/web/planificacion-territorial-e-infraestructura-verde/cartografia-del-patricova',
-  snczi: 'https://gis.miteco.gob.es/web/snczi/index.html'
+  snczi: 'https://gis.miteco.gob.es/web/snczi/index.html',
+  noise: 'https://sicaweb.miteco.gob.es/consulta-de-mapas-de-rudio/4a-fase/'
 };
 
 /* ---------------- data prep ---------------- */
@@ -452,6 +453,23 @@ const floodColor = v => {
 };
 const floodLevelLabel = n => FLOOD_LEVELS[n]?.label || '—';
 
+/* ---------------- noise (SICA / END) ---------------- */
+const NOISE_BUCKETS = [
+  { label: '0', color: '#eee6d7' },
+  { label: '<10 %', color: '#f2d3a0' },
+  { label: '10–20 %', color: '#e3a36a' },
+  { label: '20–35 %', color: '#c96a43' },
+  { label: '>35 %', color: '#9c3626' }
+];
+const noiseColor = v => {
+  if (typeof v !== 'number' || Number.isNaN(v)) return 'url(#hatch)';
+  if (v <= 0) return '#eee6d7';
+  if (v < 10) return '#f2d3a0';
+  if (v < 20) return '#e3a36a';
+  if (v < 35) return '#c96a43';
+  return '#9c3626';
+};
+
 const LAYERS = {
   plan: {
     label: 'План', kind: 'plan', note: 'Толстые линии — округа, тонкие — баррио; цифры — номера баррио.'
@@ -523,13 +541,18 @@ const LAYERS = {
     fmt: v => n1(v) + ' %', source: SRC.patricova, kind: 'flood',
     note: 'Доля площади в зоне T100+ (любая глубина); не оценка дома'
   },
+  noise: {
+    label: 'Шум', prop: 'noise_lden65', unit: '% площади', year: '2022',
+    fmt: v => n1(v) + ' %', source: SRC.noise, kind: 'noise',
+    note: 'Доля площади ≥65 дБ Lden, 2022; наведите — ночь и покрытие'
+  },
   dens: {
     label: 'Плотность', prop: 'dens2025', unit: 'чел./км²', year: '2025',
     fmt: v => n0(v) + ' чел./км²', source: SRC.barriosXls,
     note: 'Население / площадь баррио'
   }
 };
-const LAYER_ORDER = ['plan','life','pop','rentMarket','rentOfficial','income','unemp','foreign','age','vote','tranq','flood','dens'];
+const LAYER_ORDER = ['plan','life','pop','rentMarket','rentOfficial','income','unemp','foreign','age','vote','tranq','flood','noise','dens'];
 
 let layerKey = 'life';
 let yearIndex = 0;
@@ -669,6 +692,14 @@ function updateLegend() {
       <span style="display:block;margin-top:4px;color:var(--muted)">Доля площади баррио, а не домов; проверьте адрес в PATRICOVA / SNCZI.</span>`;
     return;
   }
+  if (l.kind === 'noise') {
+    legend.innerHTML = `<span class="lg-title">Шум · END, 4-я фаза, 2022 <a href="${SRC.noise}" target="_blank" rel="noopener" title="Источник">↗</a></span>
+      <span class="lg-life">
+        ${NOISE_BUCKETS.map(x => `<span><i style="background:${x.color}"></i>${x.label}</span>`).join('')}
+      </span>
+      <span style="display:block;margin-top:4px;color:var(--muted)">Доля площади ≥65 дБ Lden; доля площади, не жителей. Ночь и покрытие — в подсказке.</span>`;
+    return;
+  }
   if (l.kind === 'cat') {
     const parties = [...new Set(BARRIOS.map(b => b[l.prop]).filter(Boolean))];
     const missing = BARRIOS.some(b => !b[l.prop]);
@@ -704,6 +735,9 @@ function paint() {
   } else if (l.kind === 'flood') {
     activeScale = null;
     BARRIOS.forEach(b => { b._el.setAttribute('fill', floodColor(b.flood_p100)); });
+  } else if (l.kind === 'noise') {
+    activeScale = null;
+    BARRIOS.forEach(b => { b._el.setAttribute('fill', noiseColor(b.noise_lden65)); });
   } else if (l.kind === 'cat') {
     activeScale = null;
     BARRIOS.forEach(b => {
@@ -741,6 +775,10 @@ const showTip = (e, b) => {
       <div class="tt-note">глубина >0,8 м: ${n1(b.flood_deep)} %</div>
       <div class="tt-note">основная зона: ${esc(b.flood_dominant ? floodLevelLabel(b.flood_dominant) : 'нет зоны')}</div>
       ${b.flood_max ? `<div class="tt-note">локально: ${esc(floodLevelLabel(b.flood_max))}</div>` : ''}`;
+  } else if (l.kind === 'noise') {
+    valueHtml = `<div class="tt-value">≥65 дБ днём: ${n1(b.noise_lden65)} % площади</div>
+      <div class="tt-note">≥55 дБ ночью: ${n1(b.noise_ln55)} %</div>
+      <div class="tt-note">покрытие ${n1(b.noise_cov)} %${b.noise_cov < 90 ? ' · частичное покрытие' : ''}</div>`;
   } else if (l.kind === 'cat') {
     valueHtml = `<div class="tt-value">${esc(v || '—')}${v ? ' · 2023' : ''}</div>`;
   } else {
@@ -1077,8 +1115,8 @@ function renderDefaultPanel() {
       <p class="panel-foot">Из ${withVote} баррио с данными (всего ${BARRIOS.length}). Проценты на карте — доля голосов за победившую партию в июле 2023.</p>
     </div>`;
   } else {
-    const topLabel = l.kind === 'plan' ? 'Самые населённые' : l.kind === 'life' ? 'Выше всего в рейтинге' : l.kind === 'flood' ? 'Наибольшая доля T100+' : 'Выше всего по слою';
-    const bottomLabel = l.kind === 'plan' ? 'Меньше всего жителей' : l.kind === 'life' ? 'Ниже всего в рейтинге' : l.kind === 'flood' ? 'Наименьшая доля T100+' : 'Ниже всего по слою';
+    const topLabel = l.kind === 'plan' ? 'Самые населённые' : l.kind === 'life' ? 'Выше всего в рейтинге' : l.kind === 'flood' ? 'Наибольшая доля T100+' : l.kind === 'noise' ? 'Самая большая доля ≥65 дБ' : 'Выше всего по слою';
+    const bottomLabel = l.kind === 'plan' ? 'Меньше всего жителей' : l.kind === 'life' ? 'Ниже всего в рейтинге' : l.kind === 'flood' ? 'Наименьшая доля T100+' : l.kind === 'noise' ? 'Самая малая доля ≥65 дБ' : 'Ниже всего по слою';
     rankHtml = `<div class="panel-rank">
         <h3>${topLabel}</h3>
         ${top.map((b, i) => `<div class="rank-row"><span class="rk">${i + 1}</span><button type="button" data-jump="${b.id}">${esc(b.n)}</button><span class="rv">${esc(fmt(b))}</span></div>`).join('')}
@@ -1256,6 +1294,13 @@ function renderPanel() {
       <p class="metric-note">Модельная опасность PATRICOVA, не наблюдавшаяся DANA 2024. Доля считается по площади баррио, включая парки, поля и воду, а не по домам. Проверить адрес: <a href="${SRC.patricova}" target="_blank" rel="noopener">PATRICOVA</a> / <a href="${SRC.snczi}" target="_blank" rel="noopener">SNCZI</a>.${b.flood_n < 100 ? ' Малая площадь, оценка грубая.' : ''}</p>
     </div>
 
+    <div class="panel-section">
+      <h3>Шум</h3>
+      ${metric('Шум днём ≥65 дБ', pct(b.noise_lden65), '2022 · Lden', SRC.noise, 'is-total')}
+      ${metric('Шум ночью ≥55 дБ', pct(b.noise_ln55), '2022 · Ln', SRC.noise)}
+      <p class="metric-note">Доля площади, не жителей; покрытие ${n1(b.noise_cov)} %${b.noise_cov < 90 ? ' — частичное (часть площади вне контуров)' : ''}. Официальные контуры END/MER: SICA / MITECO, 4-я фаза.${b.noise_cov < 90 ? ' <b>Покрытие ниже 90 %.</b>' : ''}</p>
+    </div>
+
     <div class="panel-links">
       ${b.p ? `<a href="https://www.barriometro.com${b.p}" target="_blank" rel="noopener">Исходная карточка Barriómetro</a>` : ''}
       <a href="${SRC.barriosXls}" target="_blank" rel="noopener">Падрон 2025</a>
@@ -1407,6 +1452,8 @@ const COLS = [
   { key: 'districtName', label: 'Округ', src: null, align: 'left', fmt: v => v },
   { key: 'life_score', label: 'Для жизни', src: '#life-method', render: b => lifeBadge(b) },
   { key: 'flood_p100', label: 'Затопление T100, %', src: SRC.patricova, fmt: v => n1(v) + ' %' },
+  { key: 'noise_lden65', label: 'Шум ≥65 дБ, %', src: SRC.noise, fmt: v => n1(v) + ' %' },
+  { key: 'noise_ln55', label: 'Шум ночью ≥55, %', src: SRC.noise, fmt: v => n1(v) + ' %' },
   { key: 'pop2025_off', label: 'Население 2025', src: SRC.barriosXls, fmt: n0 },
   { key: 'market_m2_2026', label: 'Рынок €/м² Q3 2026', src: SRC.brains, fmt: v => n1(v) + ' €', render: b => b.market_m2_2026 == null ? '—' : n1(b.market_m2_2026) + ' €' + (b.market_fallback ? '*' : '') },
   { key: 'm2', label: 'Офиц. €/м² 2024', src: SRC.serpavi, fmt: v => n1(v) + ' €' },
@@ -1478,7 +1525,9 @@ $('#csv-btn').addEventListener('click', () => {
     ['life_flip', 'Устойчивость цвета'],
     ['flood_p100', 'Затопление T100 %'], ['flood_deep', 'Затопление >0,8 м %'],
     ['flood_p500', 'Затопление до T500 %'], ['flood_max', 'Затопление локально, класс'],
-    ['flood_dominant', 'Затопление основная зона, класс'], ['market_fallback', 'Рынок по округу']
+    ['flood_dominant', 'Затопление основная зона, класс'],
+    ['noise_lden65', 'Шум ≥65 дБ, %'], ['noise_ln55', 'Шум ночью ≥55, %'], ['noise_cov', 'Покрытие шумом, %'],
+    ['market_fallback', 'Рынок по округу']
   ];
   const lifeRu = { green: 'Верхняя треть', amber: 'Середина', red: 'Нижняя треть', na: 'Нет данных' };
   const lines = [cols.map(c => c[1]).join(';')];

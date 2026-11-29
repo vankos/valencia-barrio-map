@@ -283,6 +283,37 @@ check(D.city.floodMeta && D.city.floodMeta.source && D.city.floodMeta.method
 check(D.city.floodMeta?.layers && [1, 2, 3, 4, 5, 6].every(k => D.city.floodMeta.layers[String(k)]),
   'city.floodMeta.layers: 6 уровней');
 
+/* --- noise (SICA / END, 4-я фаза) --- */
+const noiseFields = ['noise_lden65', 'noise_ln55', 'noise_cov'];
+let noiseShapeBad = 0, noiseCovBad = 0;
+for (const b of barrios) {
+  for (const k of noiseFields) {
+    if (typeof b[k] !== 'number' || Number.isNaN(b[k]) || b[k] < 0 || b[k] > 100) noiseShapeBad++;
+  }
+  if (!(typeof b.noise_cov === 'number' && b.noise_cov > 0)) noiseCovBad++;
+}
+check(noiseShapeBad === 0, `шум: 87 баррио, поля ${noiseFields.join('/')} — числа 0–100 (ошибок: ${noiseShapeBad})`);
+check(noiseCovBad === 0, `шум: покрытие > 0 у всех баррио (ошибок: ${noiseCovBad})`);
+const noiseControls = {
+  'Beniferri': [74.9, 81.0], 'El Grau': [59.3, 62.1], 'Carpesa': [0.5, 0.7],
+  'El Mercat': [2.8, 5.5], 'El Palmar': [0.8, 1.2]
+};
+const noiseControlBad = [];
+for (const [name, [day, night]] of Object.entries(noiseControls)) {
+  const b = byName.get(name);
+  if (!b || !near(b.noise_lden65, day, 0.11) || !near(b.noise_ln55, night, 0.11)) {
+    noiseControlBad.push(`${name}: ${b?.noise_lden65}/${b?.noise_ln55} ≠ ${day}/${night}`);
+  }
+}
+check(noiseControlBad.length === 0, `шум: контрольные значения${noiseControlBad.length ? ' — ' + noiseControlBad.join(', ') : ''}`);
+const nm = D.city.noiseMeta || {};
+check(nm.source === 'SICA / MITECO, END, 4-я фаза'
+  && nm.dataset === 'SPA_DF4_8_4F_AGG_AytVAL_2022' && nm.year === 2022
+  && typeof nm.method === 'string' && nm.method.length > 0
+  && nm.thresholdDay === 65 && nm.thresholdNight === 55
+  && typeof nm.note === 'string' && nm.note.length > 0,
+  'city.noiseMeta: source / dataset / year / method / thresholdDay=65 / thresholdNight=55 / note');
+
 /* --- crime --- */
 const crime = new Map(D.crime.categories.map(c => [c.key, c]));
 check(D.crime.total2026 === 30912, 'преступность: всего 30 912');
