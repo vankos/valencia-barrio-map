@@ -163,6 +163,9 @@ h3{font-size:15px;letter-spacing:.01em}
 .barrio-path{stroke:#fffaf1;stroke-width:.55;vector-effect:non-scaling-stroke;transition:fill .25s ease,opacity .2s ease,fill-opacity .2s ease;cursor:pointer;fill-opacity:1}
 .barrio-path:hover{stroke:var(--ink);stroke-width:1.7;filter:brightness(1.04)}
 .barrio-path.is-selected{stroke:var(--ink);stroke-width:2.6;filter:drop-shadow(0 2px 5px rgba(0,0,0,.28))}
+.barrio-path.is-unstable{stroke:#5f5343;stroke-width:.9;stroke-dasharray:4 2.6}
+.barrio-path.is-unstable:hover{stroke:#3b3227;stroke-width:1.7;stroke-dasharray:4 2.6}
+.barrio-path.is-unstable.is-selected{stroke:#3b3227;stroke-width:2.6;stroke-dasharray:4 2.6}
 svg.has-basemap .barrio-path{fill-opacity:.7}
 svg.has-basemap .barrio-path:hover{fill-opacity:.84}
 svg.has-basemap .barrio-path.is-selected{fill-opacity:.9}
@@ -316,6 +319,7 @@ svg.has-basemap[data-layer="plan"] .barrio-path:hover{fill-opacity:.9}
 .life-banner b{font-size:14px}
 .life-banner .lb-score{margin-left:auto;font-family:var(--font-serif);font-size:24px;line-height:1}
 .life-banner .lb-score small{font-size:11px;color:var(--muted);font-family:var(--font-sans)}
+.life-banner .lb-flag{display:inline-block;margin-left:6px;padding:1px 7px;border:1px dashed currentColor;border-radius:999px;font-size:9.5px;font-weight:600;letter-spacing:.02em;vertical-align:middle;opacity:.85}
 .life-banner.life-green{background:#edf6ef;border-color:#b9d8c4;color:#1f5c39}
 .life-banner.life-amber{background:#fbf3e2;border-color:#e6cf9e;color:#7a5413}
 .life-banner.life-red{background:#faebe7;border-color:#e7c0b5;color:#7f2c1d}

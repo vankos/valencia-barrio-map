@@ -362,33 +362,66 @@ const LIFE = {
   red: { label: 'Нижняя треть', short: 'Низ', color: '#b3452f' },
   na: { label: 'Нет данных', short: 'Нет данных', color: '#b9ae9d' }
 };
-const LIFE_PARTS = ['inc', 'job', 'rent', 'am', 'quiet'];
+const LIFE_PARTS = ['socio', 'rent', 'am', 'quiet'];
+const LIFE_PENALTY = CITY.lifePenaltyAm != null ? CITY.lifePenaltyAm : 2;
+const LIFE_PENALTY_AM_THRESHOLD = 2;
+const LIFE_INSTABILITY = CITY.lifeInstability || { delta: 0.05, threshold: 0.25 };
 const LIFE_PROFILES = CITY.lifeProfiles || {
-  balanced: { label: 'Баланс', weights: CITY.lifeWeights || { inc: 0.20, job: 0.15, rent: 0.30, am: 0.25, quiet: 0.10 } },
-  budget: { label: 'Бюджет', weights: { inc: 0.10, job: 0.10, rent: 0.45, am: 0.30, quiet: 0.05 } },
-  services: { label: 'Сервисы', weights: { inc: 0.10, job: 0.10, rent: 0.25, am: 0.45, quiet: 0.10 } }
+  balanced: { label: 'Баланс', weights: CITY.lifeWeights || { socio: 0.35, rent: 0.30, am: 0.25, quiet: 0.10 } },
+  budget: { label: 'Бюджет', weights: { socio: 0.15, rent: 0.55, am: 0.25, quiet: 0.05 } },
+  services: { label: 'Сервисы', weights: { socio: 0.10, rent: 0.25, am: 0.55, quiet: 0.10 } }
 };
 let lifeProfile = 'balanced';
 const lifeCat = b => LIFE[b.life_cat] || LIFE.na;
 
+const lifePenalty = b => (b.life_parts && b.life_parts.am < LIFE_PENALTY_AM_THRESHOLD ? LIFE_PENALTY : 0);
+const lifeScoreOf = (b, w) => LIFE_PARTS.reduce((sum, k) => sum + w[k] * b.life_parts[k], 0) - lifePenalty(b);
+const lifeCatOf = rank => (rank <= 28 ? 'green' : rank <= 56 ? 'amber' : 'red');
+const lifeOrder = (list, w) => [...list].sort((a, b) => lifeScoreOf(b, w) - lifeScoreOf(a, w)
+  || (String(a.code) < String(b.code) ? -1 : String(a.code) > String(b.code) ? 1 : 0));
+
+function lifeWeightVariants(w) {
+  const out = [];
+  for (const k of LIFE_PARTS) {
+    for (const d of [LIFE_INSTABILITY.delta, -LIFE_INSTABILITY.delta]) {
+      const v = {};
+      LIFE_PARTS.forEach(kk => { v[kk] = Math.max(0.01, w[kk] + (kk === k ? d : 0)); });
+      const total = LIFE_PARTS.reduce((s, kk) => s + v[kk], 0);
+      LIFE_PARTS.forEach(kk => { v[kk] /= total; });
+      out.push(v);
+    }
+  }
+  return out;
+}
+
 function computeLifeFor(profileKey) {
   const weights = (LIFE_PROFILES[profileKey] || LIFE_PROFILES.balanced).weights;
   const list = BARRIOS.filter(b => b.life_parts);
-  list.forEach(b => {
-    b._lifeSortScore = LIFE_PARTS.reduce((sum, k) => sum + weights[k] * b.life_parts[k], 0);
+  lifeOrder(list, weights).forEach((b, i) => {
+    b.life_rank = i + 1;
+    b.life_score = Math.round((lifeScoreOf(b, weights) + Number.EPSILON) * 100) / 100;
+    b.life_cat = lifeCatOf(i + 1);
+    b.life_penalty = lifePenalty(b);
   });
-  [...list].sort((a, b) => b._lifeSortScore - a._lifeSortScore
-    || (String(a.code) < String(b.code) ? -1 : String(a.code) > String(b.code) ? 1 : 0))
-    .forEach((b, i) => {
-      b.life_rank = i + 1;
-      b.life_score = Math.round((b._lifeSortScore + Number.EPSILON) * 100) / 100;
-      b.life_cat = b.life_rank <= 28 ? 'green' : b.life_rank <= 56 ? 'amber' : 'red';
-      if (b.life_cat === 'green' && b.life_parts.am < 2) b.life_cat = 'amber';
-    });
+  const variants = lifeWeightVariants(weights);
+  const flips = new Map(list.map(b => [b.id, 0]));
+  for (const w of variants) {
+    const ranks = new Map(lifeOrder(list, w).map((b, i) => [b.id, i + 1]));
+    for (const b of list) {
+      if (lifeCatOf(ranks.get(b.id)) !== b.life_cat) flips.set(b.id, flips.get(b.id) + 1);
+    }
+  }
+  for (const b of list) {
+    b._lifeFlip = Math.round((flips.get(b.id) / variants.length + Number.EPSILON) * 1000) / 1000;
+    b._lifeUnstable = b._lifeFlip >= LIFE_INSTABILITY.threshold;
+  }
   BARRIOS.filter(b => !b.life_parts).forEach(b => {
     b.life_score = null;
     b.life_rank = null;
     b.life_cat = 'na';
+    b.life_penalty = null;
+    b._lifeFlip = null;
+    b._lifeUnstable = false;
   });
 }
 computeLifeFor(lifeProfile);
@@ -515,7 +548,7 @@ const lifeProfileData = () => LIFE_PROFILES[lifeProfile] || LIFE_PROFILES.balanc
 const lifeProfileLabel = () => lifeProfileData().label;
 const lifeWeightsLine = () => {
   const w = lifeProfileData().weights;
-  return `доход ${Math.round(w.inc * 100)} %, занятость ${Math.round(w.job * 100)} %, аренда ${Math.round(w.rent * 100)} %, сервисы ${Math.round(w.am * 100)} %, мало баров ${Math.round(w.quiet * 100)} %`;
+  return `доход и занятость ${Math.round(w.socio * 100)} %, цена аренды ${Math.round(w.rent * 100)} %, сервисы ${Math.round(w.am * 100)} %, мало баров ${Math.round(w.quiet * 100)} %`;
 };
 
 function setLifeProfile(key) {
@@ -625,7 +658,7 @@ function updateLegend() {
         ${['green', 'amber', 'red'].map(k => `<span><i style="background:${LIFE[k].color}"></i>${LIFE[k].short} · ${c[k]}</span>`).join('')}
         ${c.na ? `<span><i style="background:#d8d0c2"></i>нет данных · ${c.na}</span>` : ''}
       </span>
-      <span style="display:block;margin-top:4px;color:var(--muted)">Цвет — место в рейтинге (терцили), не абсолютная оценка и не безопасность.</span>`;
+      <span style="display:block;margin-top:4px;color:var(--muted)">Цвет — место в рейтинге (терцили), не абсолютная оценка и не безопасность. Пунктирная граница — цвет на границе: меняется при сдвиге весов на ±5 п.п.</span>`;
     return;
   }
   if (l.kind === 'flood') {
@@ -658,12 +691,16 @@ function updateLegend() {
 function paint() {
   const l = currentLayer();
   svg.setAttribute('data-layer', layerKey);
+  if (l.kind !== 'life') BARRIOS.forEach(b => b._el.classList.remove('is-unstable'));
   if (l.kind === 'plan') {
     activeScale = null;
     BARRIOS.forEach(b => { b._el.setAttribute('fill', DIST_COLOR[b.d] || '#f1e4cf'); });
   } else if (l.kind === 'life') {
     activeScale = null;
-    BARRIOS.forEach(b => { b._el.setAttribute('fill', b.life_cat === 'na' ? 'url(#hatch)' : lifeCat(b).color); });
+    BARRIOS.forEach(b => {
+      b._el.setAttribute('fill', b.life_cat === 'na' ? 'url(#hatch)' : lifeCat(b).color);
+      b._el.classList.toggle('is-unstable', !!b._lifeUnstable);
+    });
   } else if (l.kind === 'flood') {
     activeScale = null;
     BARRIOS.forEach(b => { b._el.setAttribute('fill', floodColor(b.flood_p100)); });
@@ -698,7 +735,7 @@ const showTip = (e, b) => {
   } else if (l.kind === 'life') {
     const cat = lifeCat(b);
     valueHtml = `<div class="tt-value" style="color:${cat.color}">${cat.label}${b.life_score != null ? ' · ' + n2(b.life_score) + '/10 · ' + b.life_rank + '/83' : ''}</div>
-      <div class="tt-note">${b.life_cat === 'na' ? 'нет полного набора данных' : `профиль «${lifeProfileLabel()}» · место ${b.life_rank} из 83 · не оценка безопасности`}</div>`;
+      <div class="tt-note">${b.life_cat === 'na' ? 'нет полного набора данных' : `профиль «${lifeProfileLabel()}» · место ${b.life_rank} из 83${b._lifeUnstable ? ' · цвет на границе' : ''} · не оценка безопасности`}</div>`;
   } else if (l.kind === 'flood') {
     valueHtml = `<div class="tt-value">T100+: ${n1(b.flood_p100)} % площади</div>
       <div class="tt-note">глубина >0,8 м: ${n1(b.flood_deep)} %</div>
@@ -1113,7 +1150,7 @@ function renderPanel() {
 
     ${b.life_cat && b.life_cat !== 'na' ? `<div class="life-banner life-${b.life_cat}">
       <span class="lb-dot"></span>
-      <div class="lb-text"><span class="lb-kicker">Для жизни · ${esc(lifeProfileLabel())} · место ${b.life_rank} из 83</span><b>${LIFE[b.life_cat].label}</b></div>
+      <div class="lb-text"><span class="lb-kicker">Для жизни · ${esc(lifeProfileLabel())} · место ${b.life_rank} из 83</span><b>${LIFE[b.life_cat].label}${b._lifeUnstable ? ' <span class="lb-flag">цвет на границе</span>' : ''}</b></div>
       <span class="lb-score">${n2(b.life_score)}<small>/10</small></span>
     </div>` : `<div class="life-banner life-na">
       <span class="lb-dot"></span>
@@ -1125,13 +1162,12 @@ function renderPanel() {
       ${metric('Итоговый балл', b.life_score != null ? n2(b.life_score) + '/10' : '—', '2024–2026', '#life-method', 'is-total')}
       ${b.life_rank != null ? metric('Место в рейтинге', `${b.life_rank} из 83`, `профиль «${lifeProfileLabel()}»`, '#life-method') : ''}
       ${b.life_parts ? barList([
-        ['Доход', b.life_parts.inc * 10, '#2f7d4f', n1(b.life_parts.inc)],
-        ['Занятость', b.life_parts.job * 10, '#4f8a7a', n1(b.life_parts.job)],
-        ['Аренда', b.life_parts.rent * 10, '#c08a2e', n1(b.life_parts.rent)],
+        ['Доход и занятость', b.life_parts.socio * 10, '#2f7d4f', n1(b.life_parts.socio)],
+        ['Цена аренды, €/м²', b.life_parts.rent * 10, '#c08a2e', n1(b.life_parts.rent)],
         ['Сервисы и зелень', b.life_parts.am * 10, '#7b6a9a', n1(b.life_parts.am)],
         ['Мало баров', b.life_parts.quiet * 10, '#8a8f96', n1(b.life_parts.quiet)]
       ]) : '<p class="metric-note">Для этого баррио нет полного набора данных для расчёта.</p>'}
-      <p class="metric-note">Профиль «${esc(lifeProfileLabel())}»: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; цвет — место в рейтинге (терцили), не абсолютная оценка и не безопасность. Доход и занятость — характеристика района, а не личного дохода; аренда — абсолютная. <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
+      <p class="metric-note">Профиль «${esc(lifeProfileLabel())}»: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; цвет — место в рейтинге (терцили), не абсолютная оценка и не безопасность. Доход и занятость — характеристика района, а не личного дохода; аренда — цена за м², чтобы сравнивать одинаковые квартиры.${b.life_penalty ? ' −2 балла: почти нет повседневных сервисов (сервисы < 2/10).' : ''}${b._lifeUnstable ? ' Цвет на границе: при сдвиге весов на ±5 п.п. меняется.' : ''} <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
     </div>
 
     ${webSection(b)}
@@ -1362,7 +1398,7 @@ function lifeBadge(b) {
     return `<span class="life-badge life-na" title="Нет полного набора данных"><i></i>—</span>`;
   }
   const cat = lifeCat(b);
-  return `<span class="life-badge life-${b.life_cat}" title="${cat.label} · ${n2(b.life_score)}/10 · место ${b.life_rank} из 83"><i></i>${n2(b.life_score)}</span>`;
+  return `<span class="life-badge life-${b.life_cat}" title="${cat.label} · ${n2(b.life_score)}/10 · место ${b.life_rank} из 83${b._lifeUnstable ? ' · цвет на границе' : ''}"><i></i>${n2(b.life_score)}</span>`;
 }
 
 const COLS = [
@@ -1439,6 +1475,7 @@ $('#csv-btn').addEventListener('click', () => {
     ['dens2025', 'Плотность 2025'], ['est', 'Высшее образование 2021 %'], ['tranq', 'Индекс Barriómetro 0-10'],
     ['w23', 'Победитель 2023'], ['life_score', 'Балл «для жизни» 0-10'], ['life_rank', 'Место «для жизни»'],
     ['life_profile', 'Профиль «для жизни»'], ['life_cat', 'Категория «для жизни»'],
+    ['life_flip', 'Устойчивость цвета'],
     ['flood_p100', 'Затопление T100 %'], ['flood_deep', 'Затопление >0,8 м %'],
     ['flood_p500', 'Затопление до T500 %'], ['flood_max', 'Затопление локально, класс'],
     ['flood_dominant', 'Затопление основная зона, класс'], ['market_fallback', 'Рынок по округу']
@@ -1448,6 +1485,7 @@ $('#csv-btn').addEventListener('click', () => {
   BARRIOS.forEach(b => lines.push(cols.map(([k]) => {
     if (k === 'life_cat') return lifeRu[b[k]] || '';
     if (k === 'life_profile') return lifeProfileLabel();
+    if (k === 'life_flip') return b._lifeFlip == null ? '' : b._lifeFlip.toFixed(3);
     if (k === 'market_fallback') return b[k] ? 'да' : '';
     if (k === 'life_score') return b[k] == null ? '' : b[k].toFixed(2);
     const v = b[k];

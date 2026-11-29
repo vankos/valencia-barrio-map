@@ -67,81 +67,130 @@ const naNames = barrios.filter(b => !complete(b)).map(b => b.n).sort();
 const expectedNa = ['Benifaraig', 'El Saler', 'Les Cases de Bàrcena', 'Mauella'].sort();
 check(JSON.stringify(naNames) === JSON.stringify(expectedNa), `4 NA: ${naNames.join(', ')}`);
 
+const PARTS = ['socio', 'rent', 'am', 'quiet'];
 const incs = life.map(b => b.r24);
 const jobs = life.map(b => -b.unemp_share_2026);
-const rents = life.map(b => -b.market_rent_2026);
-const ams = life.map(b => (b.det.notas.transporte + b.det.notas.servicios + b.det.notas.verde) / 3);
+const m2s = life.map(b => -b.market_m2_2026);
+const amOf = b => (b.det.notas.transporte + b.det.notas.servicios + b.det.notas.verde) / 3;
+const ams = life.map(amOf);
 const quiets = life.map(b => -b.det.ocioKm2);
 const pct = (v, all) => (all.filter(x => x < v).length + 0.5 * all.filter(x => x === v).length) * 10 / all.length;
+const partsOf = b => ({
+  socio: round((pct(b.r24, incs) + pct(-b.unemp_share_2026, jobs)) / 2, 3),
+  rent: round(pct(-b.market_m2_2026, m2s), 3),
+  am: round(pct(amOf(b), ams), 3),
+  quiet: round(pct(-b.det.ocioKm2, quiets), 3)
+});
 
-let partsBad = 0;
+let partsBad = 0, partsShapeBad = 0;
 for (const b of life) {
-  const am = (b.det.notas.transporte + b.det.notas.servicios + b.det.notas.verde) / 3;
-  const expected = {
-    inc: round(pct(b.r24, incs), 3),
-    job: round(pct(-b.unemp_share_2026, jobs), 3),
-    rent: round(pct(-b.market_rent_2026, rents), 3),
-    am: round(pct(am, ams), 3),
-    quiet: round(pct(-b.det.ocioKm2, quiets), 3)
-  };
-  for (const k of Object.keys(expected)) {
-    if (!near(b.life_parts?.[k], expected[k], 0.001)) partsBad++;
+  const lp = b.life_parts;
+  const keys = lp && typeof lp === 'object' ? Object.keys(lp).sort() : [];
+  if (JSON.stringify(keys) !== JSON.stringify([...PARTS].sort())) partsShapeBad++;
+  const expected = partsOf(b);
+  for (const k of PARTS) {
+    if (!near(lp?.[k], expected[k], 0.001)) partsBad++;
   }
+  if (lp && (Object.prototype.hasOwnProperty.call(lp, 'inc') || Object.prototype.hasOwnProperty.call(lp, 'job'))) partsShapeBad++;
 }
-check(partsBad === 0, `life_parts по формуле срединного ранга (расхождений: ${partsBad})`);
+check(partsShapeBad === 0, `life_parts ровно 4 ключа (socio/rent/am/quiet), без inc/job (расхождений: ${partsShapeBad})`);
+check(partsBad === 0, `life_parts по формуле срединного ранга, socio = среднее дохода и занятости (расхождений: ${partsBad})`);
 
-/* --- scores, ranks, tertiles --- */
+/* --- weights, profiles, penalty, instability --- */
 const W = D.city.lifeWeights || {};
-const weightsOk = near(W.inc, 0.20, 1e-9) && near(W.job, 0.15, 1e-9) && near(W.rent, 0.30, 1e-9)
-  && near(W.am, 0.25, 1e-9) && near(W.quiet, 0.10, 1e-9) && W.aff === undefined;
-check(weightsOk, 'city.lifeWeights — balanced: 20/15/30/25/10, без aff');
+const weightsOk = near(W.socio, 0.35, 1e-9) && near(W.rent, 0.30, 1e-9)
+  && near(W.am, 0.25, 1e-9) && near(W.quiet, 0.10, 1e-9)
+  && JSON.stringify(Object.keys(W).sort()) === JSON.stringify([...PARTS].sort());
+check(weightsOk, 'city.lifeWeights — balanced: 35/30/25/10, ровно 4 ключа');
 check(D.city.lifeThresholds === undefined, 'city.lifeThresholds удалён');
 
 const profileExpected = {
-  balanced: { label: 'Баланс', w: [0.20, 0.15, 0.30, 0.25, 0.10] },
-  budget: { label: 'Бюджет', w: [0.10, 0.10, 0.45, 0.30, 0.05] },
-  services: { label: 'Сервисы', w: [0.10, 0.10, 0.25, 0.45, 0.10] }
+  balanced: { label: 'Баланс', w: [0.35, 0.30, 0.25, 0.10] },
+  budget: { label: 'Бюджет', w: [0.15, 0.55, 0.25, 0.05] },
+  services: { label: 'Сервисы', w: [0.10, 0.25, 0.55, 0.10] }
 };
 let profilesBad = 0;
 for (const [key, exp] of Object.entries(profileExpected)) {
   const p = D.city.lifeProfiles?.[key];
   if (!p || p.label !== exp.label) { profilesBad++; continue; }
-  const vals = ['inc', 'job', 'rent', 'am', 'quiet'].map(k => p.weights?.[k]);
+  const vals = PARTS.map(k => p.weights?.[k]);
   if (!vals.every((v, i) => near(v, exp.w[i], 1e-9))) profilesBad++;
+  if (p.weights && JSON.stringify(Object.keys(p.weights).sort()) !== JSON.stringify([...PARTS].sort())) profilesBad++;
 }
-check(profilesBad === 0, 'city.lifeProfiles: Баланс / Бюджет / Сервисы и веса');
+check(profilesBad === 0, 'city.lifeProfiles: Баланс / Бюджет / Сервисы и веса 35/30/25/10');
+check(D.city.lifePenaltyAm === 2, 'city.lifePenaltyAm = 2');
+check(D.city.lifeInstability && near(D.city.lifeInstability.delta, 0.05, 1e-9)
+  && near(D.city.lifeInstability.threshold, 0.25, 1e-9), 'city.lifeInstability = { delta: 0.05, threshold: 0.25 }');
 
-const scoreOf = (b, w) => ['inc', 'job', 'rent', 'am', 'quiet'].reduce((s, k) => s + w[k] * b.life_parts[k], 0);
-const ranked = [...life].sort((a, b) => scoreOf(b, W) - scoreOf(a, W)
-  || (String(a.code) < String(b.code) ? -1 : String(a.code) > String(b.code) ? 1 : 0));
+/* --- scores, ranks, tertiles --- */
+const penalty = p => (p.am < 2 ? 2 : 0);
+const scoreOf = (b, w) => PARTS.reduce((s, k) => s + w[k] * b.life_parts[k], 0) - penalty(b.life_parts);
+const catOf = rank => (rank <= 28 ? 'green' : rank <= 56 ? 'amber' : 'red');
+const sortLike = (a, b) => (String(a.code) < String(b.code) ? -1 : String(a.code) > String(b.code) ? 1 : 0);
+const ranked = [...life].sort((a, b) => scoreOf(b, W) - scoreOf(a, W) || sortLike(a, b));
 
-let scoreBad = 0, rankBad = 0, catBad = 0, capBad = 0;
+let scoreBad = 0, rankBad = 0, catBad = 0, penaltyBad = 0;
 ranked.forEach((b, i) => {
   const rank = i + 1;
   const score = round(scoreOf(b, W), 2);
-  let cat = rank <= 28 ? 'green' : rank <= 56 ? 'amber' : 'red';
-  if (cat === 'green' && b.life_parts.am < 2) cat = 'amber';
-  if (cat !== b.life_cat) catBad++;
-  if (b.life_cat === 'green' && b.life_parts.am < 2) capBad++;
   if (!near(b.life_score, score, 0.005)) scoreBad++;
   if (b.life_rank !== rank) rankBad++;
+  if (b.life_cat !== catOf(rank)) catBad++;
+  if (b.life_penalty !== penalty(b.life_parts)) penaltyBad++;
+  if ((b.life_penalty === 2) !== (b.life_parts.am < 2)) penaltyBad++;
 });
-check(scoreBad === 0, `life_score = взвешенная сумма, 2 знака (расхождений: ${scoreBad})`);
+check(scoreBad === 0, `life_score = взвешенная сумма − штраф, 2 знака (расхождений: ${scoreBad})`);
 check(rankBad === 0, `life_rank = место по score, равенство — по code (расхождений: ${rankBad})`);
-check(catBad === 0, `life_cat = терцили + cap am<2 (расхождений: ${catBad})`);
-check(capBad === 0, 'cap: ни одного зелёного с am < 2');
+check(catBad === 0, `life_cat = терцили 28/28/27 без понижения категории (расхождений: ${catBad})`);
+check(penaltyBad === 0, `life_penalty = 2 ⇔ am < 2 (расхождений: ${penaltyBad})`);
+
 const counts = barrios.reduce((a, b) => { a[b.life_cat] = (a[b.life_cat] || 0) + 1; return a; }, {});
 check(counts.green === 28 && counts.amber === 28 && counts.red === 27 && counts.na === 4,
   `категории 28 / 28 / 27 + 4 NA (найдено ${counts.green} / ${counts.amber} / ${counts.red} + ${counts.na})`);
 check(JSON.stringify(D.city.lifeCounts) === JSON.stringify({ green: 28, amber: 28, red: 27, na: 4 }),
   'city.lifeCounts = 28 / 28 / 27 / 4');
 
+/* --- stability (8 weight variants) --- */
+const variants = [];
+for (const k of PARTS) {
+  for (const d of [0.05, -0.05]) {
+    const w = { ...W };
+    w[k] += d;
+    for (const kk of PARTS) w[kk] = Math.max(0.01, w[kk]);
+    const total = PARTS.reduce((s, kk) => s + w[kk], 0);
+    for (const kk of PARTS) w[kk] /= total;
+    variants.push(w);
+  }
+}
+const flipExpected = new Map();
+for (const b of life) {
+  let f = 0;
+  for (const w of variants) {
+    const order = [...life].sort((x, y) => scoreOf(y, w) - scoreOf(x, w) || sortLike(x, y));
+    const i = order.findIndex(x => x.id === b.id);
+    if (catOf(i + 1) !== b.life_cat) f++;
+  }
+  flipExpected.set(b.id, round(f / variants.length, 3));
+}
+let flipBad = 0, unstableBad = 0;
+for (const b of life) {
+  if (!near(b.life_flip, flipExpected.get(b.id), 0.001)) flipBad++;
+  if (b.life_unstable !== (flipExpected.get(b.id) >= 0.25)) unstableBad++;
+}
+check(flipBad === 0, `life_flip = доля 8 вариантов весов ±5 п.п. (расхождений: ${flipBad})`);
+check(unstableBad === 0, `life_unstable = life_flip ≥ 0.25 (расхождений: ${unstableBad})`);
+const unstable = life.filter(b => b.life_unstable).map(b => b.n).sort();
+check(JSON.stringify(unstable) === JSON.stringify(['Borbotó', 'El Carme', 'El Mercat', 'La Roqueta', 'La Xerea', 'Na Rovella', 'Natzaret', 'Trinitat'].sort()),
+  `неустойчивые: ${unstable.join(', ')}`);
+
 const controls = {
-  'Benimaclet': [1, 6.71, 'green'], 'Exposició': [2, 6.71, 'green'], 'El Botànic': [3, 6.67, 'green'],
-  'El Perellonet': [32, 5.58, 'amber'], 'Massarojos': [34, 5.50, 'amber'],
-  'La Torre': [80, 2.78, 'red'], 'La Punta': [81, 2.70, 'red'], 'Poble Nou': [83, 2.28, 'red'],
-  'Patraix': [9, 6.24, 'green'], 'Campanar': [33, 5.53, 'amber'], 'Russafa': [35, 5.50, 'amber'],
-  'El Pla del Remei': [19, 5.95, 'green'], 'Natzaret': [15, 6.04, 'green']
+  'Benimaclet': [6, 6.53, 'green'], 'Exposició': [2, 7.10, 'green'],
+  'Natzaret': [28, 5.42, 'green'], 'Patraix': [22, 5.91, 'green'],
+  'El Pla del Remei': [17, 6.02, 'green'],
+  'La Xerea': [30, 5.41, 'amber'], 'Massarojos': [38, 5.04, 'amber'],
+  'Beniferri': [49, 4.42, 'amber'],
+  'Borbotó': [57, 4.06, 'red'], 'Carpesa': [63, 3.76, 'red'],
+  'El Perellonet': [77, 2.39, 'red']
 };
 const controlBad = [];
 for (const [name, [rank, score, cat]] of Object.entries(controls)) {
@@ -154,8 +203,9 @@ for (const [name, [rank, score, cat]] of Object.entries(controls)) {
 check(controlBad.length === 0, `контрольные места и баллы${controlBad.length ? ' — ' + controlBad.join(', ') : ''}`);
 
 for (const b of barrios.filter(x => !complete(x))) {
-  if (b.life_score !== null || b.life_rank !== null || b.life_cat !== 'na') {
-    errors.push(`${b.n}: NA должен иметь null score/rank и life_cat=na`);
+  if (b.life_score !== null || b.life_rank !== null || b.life_cat !== 'na'
+      || b.life_parts !== null || b.life_penalty !== null || b.life_flip !== null || b.life_unstable !== null) {
+    errors.push(`${b.n}: NA должен иметь null score/rank/parts/penalty/flip/unstable и life_cat=na`);
   }
 }
 
@@ -165,23 +215,30 @@ const fallbackNames = ['Beniferri', 'Benifaraig', 'Borbotó', 'Mauella', 'Les Ca
 const actualFallback = barrios.filter(b => b.market_fallback === true).map(b => b.n).sort();
 check(JSON.stringify(actualFallback) === JSON.stringify(fallbackNames), `market_fallback ровно у 10 баррио: ${actualFallback.join(', ')}`);
 
-let m2Bad = 0, m2FallbackBad = 0, rentBad = 0, rentFallbackBad = 0;
+let m2Bad = 0, m2FallbackBad = 0, rentBad = 0, rentFallbackBad = 0, rentFallbackAreaBad = 0, effortBad = 0;
 for (const b of barrios) {
   const d = districtById.get(b.d);
   if (!d) continue;
   if (b.market_fallback) {
     if (!near(b.market_m2_2026, d.market.m2, 0.01)) m2FallbackBad++;
-    // Fallback barrios take the district monthly estimate, not barrio area × price.
-    if (!near(b.market_rent_2026, d.market.month, 1)) rentFallbackBad++;
+    // 6 баррио с известной площадью: месячная = цена округа × площадь баррио.
+    if (b.det?.sup != null) {
+      if (!near(b.market_rent_2026, b.market_m2_2026 * b.det.sup, 1)) rentFallbackAreaBad++;
+    } else if (!near(b.market_rent_2026, d.market.month, 1)) rentFallbackBad++;
   } else {
     if (b.m2 == null || !near(b.market_m2_2026, d.market.m2 * b.m2 / d.m2_official_wavg, 0.01)) m2Bad++;
     if (b.det?.sup == null || !near(b.market_rent_2026, b.market_m2_2026 * b.det.sup, 1.1)) rentBad++;
   }
+  if (b.det?.rh != null && !near(b.effort_2026, round(b.market_rent_2026 * 12 / b.det.rh * 100, 2), 0.011)) effortBad++;
 }
 check(m2Bad === 0, `рынок €/м² = округ × m2 / m2_official_wavg для не-fallback (расхождений: ${m2Bad})`);
 check(m2FallbackBad === 0, `fallback: рынок €/м² = цена округа (расхождений: ${m2FallbackBad})`);
 check(rentBad === 0, `рынок €/мес. = €/м² × площадь для не-fallback (расхождений: ${rentBad})`);
-check(rentFallbackBad === 0, `fallback: месячная оценка = оценка округа (расхождений: ${rentFallbackBad})`);
+check(rentFallbackAreaBad === 0, `fallback: месячная = цена округа × площадь баррио для 6 с площадью (расхождений: ${rentFallbackAreaBad})`);
+check(rentFallbackBad === 0, `fallback: месячная оценка = оценка округа для 4 без площади (расхождений: ${rentFallbackBad})`);
+check(effortBad === 0, `effort_2026 = rent × 12 / rh × 100, 2 знака (расхождений: ${effortBad})`);
+const fallbackArea = barrios.filter(b => b.market_fallback && b.det?.sup != null).map(b => b.n).sort();
+check(fallbackArea.length === 6, `6 фолбэк-баррио с известной площадью: ${fallbackArea.join(', ')}`);
 
 /* --- flood (PATRICOVA) --- */
 const floodFields = ['flood_p25', 'flood_p100', 'flood_p500', 'flood_deep', 'flood_max', 'flood_n', 'flood_dominant'];
@@ -241,7 +298,7 @@ check(D.city.effort === undefined, 'city.effort удалён');
 check(D.city.flatSize === undefined, 'city.flatSize удалён');
 check(D.city.areaKm2 === undefined, 'city.areaKm2 удалён (площадь осталась только в тексте 134,6 км²)');
 const aff = barrios.filter(b => b.life_parts && Object.prototype.hasOwnProperty.call(b.life_parts, 'aff'));
-check(aff.length === 0, 'aff в life_parts переименован в rent');
+check(aff.length === 0, `aff в life_parts отсутствует${aff.length ? ' — остался у ' + aff.map(b => b.n).join(', ') : ''}`);
 
 /* --- report --- */
 ok.forEach(line => console.log('OK  ' + line));
