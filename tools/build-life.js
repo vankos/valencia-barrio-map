@@ -2,7 +2,7 @@
 'use strict';
 
 /*
- * Пересборка индекса «Для жизни» v5 из data.js и снапшотов data-src/*.
+ * Пересборка индекса «Для жизни» v6 из data.js и снапшотов data-src/*.
  * Без зависимостей; идемпотентен: повторный запуск не меняет файл.
  *
  * Что делает:
@@ -11,8 +11,8 @@
  *   3. считает life_parts {safe, socio, serv, green, quiet, rent} — процентили 0–10;
  *      serv = транспорт + услуги Barriómetro (без зелени), green = зелень Barriómetro;
  *      quiet = поровну «мало баров на км²» и «тихо у жилья» (шум END у фасадов);
- *   4. балл v5 = 0,30·safe + 0,35·socio + 0,15·serv + 0,10·green + 0,10·quiet − штраф; rent в балл НЕ входит;
- *   5. ставит life_cat/life_rank/life_score по профилю «Баланс», gate и устойчивость;
+ *   4. балл v6 = 0,25·safe + 0,30·socio + 0,15·serv + 0,20·green + 0,10·quiet − штраф; rent в балл НЕ входит;
+ *   5. ставит life_cat/life_rank/life_score по профилю «Баланс», gate (уязвимость и зелень) и устойчивость;
  *   6. обновляет city.* (веса, профили, счётчики, мета источников и шума) и пишет data.js одной строкой.
  */
 
@@ -68,6 +68,7 @@ for (const b of barrios) {
   b.vuln_global = v.ind_global == null ? null : round(v.ind_global, 2);
   b.vuln_global_cat = v.ind_global == null ? null : v.vul_global;
   b.life_gate = v.vul_econom === 'Alta' ? 'vuln' : null;
+  b.life_green_gate = null;
   const nz = NOISE[b.id];
   b.noise_dwell = nz.dwell;
   b.noise_dw65 = nz.dw_lden65;
@@ -82,6 +83,7 @@ const complete = b => b.r24 != null && b.unemp_share_2026 != null && b.market_re
   && b.det.notas.verde != null && b.det.ocioKm2 != null;
 const life = barrios.filter(complete);
 if (life.length !== 83) throw new Error(`ожидалось 83 баррио с полным набором, найдено ${life.length}`);
+const GREEN_GATE = 2; /* процентиль зелени ниже 2/10 — не может быть в верхней трети */
 
 const servOf = b => (b.det.notas.transporte + b.det.notas.servicios) / 2;
 const incs = life.map(b => b.r24);
@@ -115,10 +117,11 @@ for (const b of life) {
     rent: round(pct(-b.market_m2_2026, rents), 3)
   };
   b.life_quiet_parts = { bars: round(barsPct, 3), noise: round(noisePct, 3) };
+  b.life_green_gate = b.life_parts.green < GREEN_GATE;
 }
 
 /* --- 3. баллы, места, цвета --- */
-const WEIGHTS = { safe: 0.30, socio: 0.35, serv: 0.15, green: 0.10, quiet: 0.10 };
+const WEIGHTS = { safe: 0.25, socio: 0.30, serv: 0.15, green: 0.20, quiet: 0.10 };
 const PARTS = ['safe', 'socio', 'serv', 'green', 'quiet'];
 const PENALTY = 2;
 const penaltyOf = b => (b.life_parts.serv < 2 ? PENALTY : 0);
@@ -130,7 +133,7 @@ function categories(order) {
   const rest = [];
   let green = 0;
   for (const b of order) {
-    if (green < 28 && !b.life_gate) { cats.set(b.id, 'green'); green++; }
+    if (green < 28 && !b.life_gate && !b.life_green_gate) { cats.set(b.id, 'green'); green++; }
     else rest.push(b);
   }
   rest.forEach((b, i) => cats.set(b.id, i < 28 ? 'amber' : 'red'));
@@ -184,6 +187,7 @@ for (const b of barrios.filter(x => !complete(x))) {
   b.life_cat = 'na';
   b.life_parts = null;
   b.life_quiet_parts = null;
+  b.life_green_gate = null;
   b.life_penalty = null;
   b.life_flip = null;
   b.life_unstable = null;
@@ -201,6 +205,7 @@ D.city.lifeProfiles = {
 };
 D.city.lifeCounts = counts;
 D.city.lifePenaltyServ = PENALTY;
+D.city.lifeGreenGate = GREEN_GATE;
 delete D.city.lifePenaltyAm;
 D.city.lifeInstability = { delta: 0.05, threshold: 0.25 };
 D.city.safetyMeta = safetyDoc.meta;
@@ -224,5 +229,6 @@ fs.writeFileSync(DATA_FILE, 'window.VALENCIA_DATA = ' + JSON.stringify(D) + ';\n
 /* --- 7. краткий отчёт --- */
 const catNames = { green: 'зелёных', amber: 'янтарных', red: 'красных', na: 'NA' };
 console.log(`build-life: ${barrios.length} баррио, ${life.length} с полным набором; ${counts.green} ${catNames.green} / ${counts.amber} ${catNames.amber} / ${counts.red} ${catNames.red} + ${counts.na} ${catNames.na}`);
-console.log(`gate: ${life.filter(b => b.life_gate).map(b => b.n).join(', ')}`);
+console.log(`gate по уязвимости: ${life.filter(b => b.life_gate).map(b => b.n).join(', ')}`);
+console.log(`gate по зелени (< ${GREEN_GATE}): ${life.filter(b => b.life_green_gate).map(b => b.n).join(', ')}`);
 console.log(`неустойчивые: ${life.filter(b => b.life_unstable).map(b => b.n + ' ' + b.life_flip).join(', ')}`);

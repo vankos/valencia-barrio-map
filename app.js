@@ -398,11 +398,12 @@ const LIFE = {
 const LIFE_PARTS = ['safe', 'socio', 'serv', 'green', 'quiet'];
 const LIFE_PENALTY = CITY.lifePenaltyServ != null ? CITY.lifePenaltyServ : 2;
 const LIFE_PENALTY_SERV_THRESHOLD = 2;
+const LIFE_GREEN_GATE = CITY.lifeGreenGate != null ? CITY.lifeGreenGate : 2;
 const LIFE_INSTABILITY = CITY.lifeInstability || { delta: 0.05, threshold: 0.25 };
 const LIFE_PROFILES = CITY.lifeProfiles || {
-  balanced: { label: 'Баланс', weights: CITY.lifeWeights || { safe: 0.30, socio: 0.35, serv: 0.15, green: 0.10, quiet: 0.10 } },
+  balanced: { label: 'Баланс', weights: CITY.lifeWeights || { safe: 0.25, socio: 0.30, serv: 0.15, green: 0.20, quiet: 0.10 } },
   services: { label: 'Сервисы', weights: { safe: 0.25, socio: 0.25, serv: 0.30, green: 0.10, quiet: 0.10 } },
-  budget: { label: 'Бюджет', weights: { safe: 0.30, socio: 0.35, serv: 0.15, green: 0.10, quiet: 0.10 }, rentOrder: true }
+  budget: { label: 'Бюджет', weights: { safe: 0.25, socio: 0.30, serv: 0.15, green: 0.20, quiet: 0.10 }, rentOrder: true }
 };
 let lifeProfile = 'balanced';
 const lifeCat = b => LIFE[b.life_cat] || LIFE.na;
@@ -419,7 +420,7 @@ function lifeCategories(order) {
   const rest = [];
   let green = 0;
   for (const b of order) {
-    if (green < 28 && !b.life_gate) { cats.set(b.id, 'green'); green++; }
+    if (green < 28 && !b.life_gate && !b.life_green_gate) { cats.set(b.id, 'green'); green++; }
     else rest.push(b);
   }
   rest.forEach((b, i) => cats.set(b.id, i < 28 ? 'amber' : 'red'));
@@ -1312,7 +1313,7 @@ function renderPanel() {
         ['Цена аренды — не влияет на цвет', b.life_parts.rent * 10, '#b9ae9d', n1(b.life_parts.rent)]
       ]) : '<p class="metric-note">Для этого баррио нет полного набора данных для расчёта.</p>'}
       ${b.life_quiet_parts ? `<p class="metric-note">Тишина: шум у жилья ${n1(b.life_quiet_parts.noise)}/10 + мало баров ${n1(b.life_quiet_parts.bars)}/10, поровну.</p>` : ''}
-      <p class="metric-note">Профиль «${esc(lifeProfileLabel())}»: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; у 13 баррио без индекса уязвимости socio — среднее трёх показателей. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений; цена аренды в балл не входит и на цвет не влияет.${b.life_penalty ? ' −2 балла: почти нет повседневных сервисов (сервисы < 2/10, зелень не учитывается).' : ''}${b.life_gate ? ' Высокая соц.-экон. уязвимость по данным мэрии (2021): не может быть в верхней трети.' : ''}${b._lifeUnstable ? ' Цвет на границе: при сдвиге весов на ±5 п.п. меняется.' : ''} <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
+      <p class="metric-note">Профиль «${esc(lifeProfileLabel())}»: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; у 13 баррио без индекса уязвимости socio — среднее трёх показателей. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений; цена аренды в балл не входит и на цвет не влияет.${b.life_penalty ? ' −2 балла: почти нет повседневных сервисов (сервисы < 2/10, зелень не учитывается).' : ''}${b.life_gate ? ' Высокая соц.-экон. уязвимость по данным мэрии (2021): не может быть в верхней трети.' : ''}${b.life_green_gate ? ` Зелень ниже ${LIFE_GREEN_GATE}/10 (процентиль): не может быть в верхней трети.` : ''}${b._lifeUnstable ? ' Цвет на границе: при сдвиге весов на ±5 п.п. меняется.' : ''} <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
     </div>
 
     <div class="panel-section">
@@ -1646,6 +1647,7 @@ $('#csv-btn').addEventListener('click', () => {
     ['w23', 'Победитель 2023'], ['life_score', 'Балл «для жизни» 0-10'], ['life_rank', 'Место «для жизни»'],
     ['life_profile', 'Профиль «для жизни»'], ['life_cat', 'Категория «для жизни»'],
     ['life_flip', 'Устойчивость цвета'], ['life_gate', 'Ограничение: высокая уязвимость'],
+    ['life_green_gate', 'Ограничение: мало зелени'],
     ['safety_rating', 'Безопасность 0-10, 2024 (округ)'], ['safety_night', 'Неуверенно ночью % 2024 (округ)'],
     ['safety_victim', 'Жертвы за 6 мес. % 2024 (округ)'], ['safety_robfreq', 'Частота краж 0-10 2024 (округ)'],
     ['vuln_econ', 'Индекс уязвимости 2021'], ['vuln_econ_cat', 'Категория уязвимости 2021'],
@@ -1664,6 +1666,7 @@ $('#csv-btn').addEventListener('click', () => {
     if (k === 'life_profile') return lifeProfileLabel();
     if (k === 'life_flip') return b._lifeFlip == null ? '' : b._lifeFlip.toFixed(3);
     if (k === 'life_gate') return b[k] || '';
+    if (k === 'life_green_gate') return b[k] ? 'да' : '';
     if (k === 'market_fallback') return b[k] ? 'да' : '';
     if (k === 'life_score') return b[k] == null ? '' : b[k].toFixed(2);
     const v = b[k];
