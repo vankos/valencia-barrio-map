@@ -5,12 +5,16 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const dataFile = path.join(__dirname, '..', 'data.js');
+const root = path.join(__dirname, '..');
+const dataFile = path.join(root, 'data.js');
 const ctx = { window: {} };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(dataFile, 'utf8'), ctx, { filename: 'data.js' });
 
 const D = ctx.window.VALENCIA_DATA;
+const SAFETY = JSON.parse(fs.readFileSync(path.join(root, 'data-src', 'safety-barometro-23.json'), 'utf8')).barrios;
+const VULN = JSON.parse(fs.readFileSync(path.join(root, 'data-src', 'vulnerability-2021.json'), 'utf8')).barrios;
+
 const errors = [];
 const ok = [];
 const check = (cond, message) => { if (cond) ok.push(message); else errors.push(message); };
@@ -26,12 +30,15 @@ const districtById = new Map(districts.map(d => [d.id, d]));
 const byName = new Map(barrios.map(b => [b.n, b]));
 const byId = new Map(barrios.map(b => [b.id, b]));
 const sum = (arr, key) => arr.reduce((s, x) => s + (x[key] || 0), 0);
+const codeCmp = (a, b) => (String(a.code) < String(b.code) ? -1 : String(a.code) > String(b.code) ? 1 : 0);
 
 /* --- shape --- */
 check(barrios.length === 87, `87 баррио (найдено ${barrios.length})`);
 check(districts.length === 19, `19 округов (найдено ${districts.length})`);
 check(sum(barrios, 'pop2025_off') === 844424, `население по баррио = 844 424 (найдено ${sum(barrios, 'pop2025_off')})`);
 check(D.city.pop2025 === 844424, 'city.pop2025 = 844 424');
+check(Object.keys(SAFETY).length === 87 && Object.keys(VULN).length === 87, 'снапшоты: 87 ключей в каждом');
+check(barrios.every(b => SAFETY[b.id] && VULN[b.id]), 'снапшоты покрывают все id баррио');
 
 /* --- unemployment --- */
 const unempSum = sum(barrios, 'unemp2026');
@@ -60,6 +67,46 @@ check(districtBad.length === 0, `официальные итоги 19 округ
 check(districtSum === 42809, `сумма по округам = 42 809 (найдено ${districtSum})`);
 check(D.city.unempRegistered - districtSum === 225, 'no consta по округам = 225');
 
+/* --- safety / vulnerability fields --- */
+let safetyShapeBad = 0, safetyValueBad = 0, vulnShapeBad = 0, vulnValueBad = 0, gateBad = 0;
+for (const b of barrios) {
+  const s = SAFETY[b.id];
+  const v = VULN[b.id];
+  if (![b.safety_rating, b.safety_night, b.safety_day, b.safety_victim,
+    b.safety_robfreq, b.safety_drugfreq, b.safety_district].every(x => typeof x === 'number')) safetyShapeBad++;
+  if (!near(b.safety_rating, round(s.rating, 2), 0.0001)
+    || !near(b.safety_night, round(s.night, 1), 0.0001)
+    || !near(b.safety_day, round(s.day, 1), 0.0001)
+    || !near(b.safety_victim, round(s.victim, 1), 0.0001)
+    || !near(b.safety_robfreq, round(s.robfreq, 2), 0.0001)
+    || !near(b.safety_drugfreq, round(s.drugfreq, 2), 0.0001)
+    || b.safety_district !== s.district_num) safetyValueBad++;
+
+  const nullVuln = v.ind_econom == null;
+  if (nullVuln !== (b.vuln_econ == null) || nullVuln !== (b.vuln_econ_cat == null)
+    || nullVuln !== (b.vuln_global == null) || nullVuln !== (b.vuln_global_cat == null)) vulnShapeBad++;
+  if (!nullVuln && (!near(b.vuln_econ, round(v.ind_econom, 2), 0.0001)
+    || b.vuln_econ_cat !== v.vul_econom
+    || !near(b.vuln_global, round(v.ind_global, 2), 0.0001)
+    || b.vuln_global_cat !== v.vul_global)) vulnValueBad++;
+
+  const expectedGate = v.vul_econom === 'Alta' ? 'vuln' : null;
+  if (b.life_gate !== expectedGate) gateBad++;
+}
+check(safetyShapeBad === 0, `safety_* есть у всех 87 (ошибок: ${safetyShapeBad})`);
+check(safetyValueBad === 0, `safety_* = снапшот Baròmetre с округлением 2/1/2 (расхождений: ${safetyValueBad})`);
+check(vulnShapeBad === 0, `vuln_* null ровно там же, где снапшот 2021 (ошибок: ${vulnShapeBad})`);
+check(vulnValueBad === 0, `vuln_* = снапшот Vulnerability 2021 (расхождений: ${vulnValueBad})`);
+check(gateBad === 0, `life_gate = «vuln» ⇔ vuln_econ_cat = Alta (расхождений: ${gateBad})`);
+
+const vulnNulls = barrios.filter(b => b.vuln_econ == null);
+check(vulnNulls.length === 17, `vuln null ровно у 17 баррио (найдено ${vulnNulls.length})`);
+check(vulnNulls.every(b => b.safety_district >= 17), `все null — округа 17–19: ${vulnNulls.map(b => b.n).sort().join(', ')}`);
+check(barrios.every(b => String(b.safety_district) === String(b.code).split('.')[0]), 'safety_district = номер округа из code');
+const gateNames = barrios.filter(b => b.life_gate === 'vuln').map(b => b.n).sort();
+check(JSON.stringify(gateNames) === JSON.stringify(['Ciutat Fallera', 'El Calvari', 'Els Orriols', 'La Fontsanta', 'Natzaret', 'Na Rovella', 'Tres Forques'].sort()),
+  `gate у 7: ${gateNames.join(', ')}`);
+
 /* --- life parts --- */
 const life = barrios.filter(complete);
 check(life.length === 83, `83 баррио с полным набором данных (найдено ${life.length})`);
@@ -67,82 +114,122 @@ const naNames = barrios.filter(b => !complete(b)).map(b => b.n).sort();
 const expectedNa = ['Benifaraig', 'El Saler', 'Les Cases de Bàrcena', 'Mauella'].sort();
 check(JSON.stringify(naNames) === JSON.stringify(expectedNa), `4 NA: ${naNames.join(', ')}`);
 
-const PARTS = ['socio', 'rent', 'am', 'quiet'];
+const PART_KEYS = ['safe', 'socio', 'am', 'quiet', 'rent'];
+const WEIGHT_KEYS = ['safe', 'socio', 'am', 'quiet'];
 const incs = life.map(b => b.r24);
 const jobs = life.map(b => -b.unemp_share_2026);
-const m2s = life.map(b => -b.market_m2_2026);
+const aids = life.map(b => -b.det.ayudas);
+const vulnEcon = life.filter(b => VULN[b.id].ind_econom != null).map(b => VULN[b.id].ind_econom);
 const amOf = b => (b.det.notas.transporte + b.det.notas.servicios + b.det.notas.verde) / 3;
 const ams = life.map(amOf);
 const quiets = life.map(b => -b.det.ocioKm2);
+const rents = life.map(b => -b.market_m2_2026);
+const ratings = life.map(b => SAFETY[b.id].rating);
+const nights = life.map(b => -SAFETY[b.id].night);
+const victims = life.map(b => -SAFETY[b.id].victim);
+const robfreqs = life.map(b => -SAFETY[b.id].robfreq);
 const pct = (v, all) => (all.filter(x => x < v).length + 0.5 * all.filter(x => x === v).length) * 10 / all.length;
-const partsOf = b => ({
-  socio: round((pct(b.r24, incs) + pct(-b.unemp_share_2026, jobs)) / 2, 3),
-  rent: round(pct(-b.market_m2_2026, m2s), 3),
-  am: round(pct(amOf(b), ams), 3),
-  quiet: round(pct(-b.det.ocioKm2, quiets), 3)
-});
+const partsOf = b => {
+  const s = SAFETY[b.id];
+  const socioParts = [pct(b.r24, incs), pct(-b.unemp_share_2026, jobs), pct(-b.det.ayudas, aids)];
+  if (VULN[b.id].ind_econom != null) socioParts.push(pct(VULN[b.id].ind_econom, vulnEcon));
+  return {
+    safe: round((pct(s.rating, ratings) + pct(-s.night, nights) + pct(-s.victim, victims) + pct(-s.robfreq, robfreqs)) / 4, 3),
+    socio: round(socioParts.reduce((a, c) => a + c, 0) / socioParts.length, 3),
+    am: round(pct(amOf(b), ams), 3),
+    quiet: round(pct(-b.det.ocioKm2, quiets), 3),
+    rent: round(pct(-b.market_m2_2026, rents), 3)
+  };
+};
 
 let partsBad = 0, partsShapeBad = 0;
 for (const b of life) {
   const lp = b.life_parts;
   const keys = lp && typeof lp === 'object' ? Object.keys(lp).sort() : [];
-  if (JSON.stringify(keys) !== JSON.stringify([...PARTS].sort())) partsShapeBad++;
+  if (JSON.stringify(keys) !== JSON.stringify([...PART_KEYS].sort())) partsShapeBad++;
   const expected = partsOf(b);
-  for (const k of PARTS) {
-    if (!near(lp?.[k], expected[k], 0.001)) partsBad++;
-  }
+  for (const k of PART_KEYS) if (!near(lp?.[k], expected[k], 0.001)) partsBad++;
   if (lp && (Object.prototype.hasOwnProperty.call(lp, 'inc') || Object.prototype.hasOwnProperty.call(lp, 'job'))) partsShapeBad++;
 }
-check(partsShapeBad === 0, `life_parts ровно 4 ключа (socio/rent/am/quiet), без inc/job (расхождений: ${partsShapeBad})`);
-check(partsBad === 0, `life_parts по формуле срединного ранга, socio = среднее дохода и занятости (расхождений: ${partsBad})`);
+check(partsShapeBad === 0, `life_parts ровно 5 ключей (safe/socio/am/quiet/rent) (расхождений: ${partsShapeBad})`);
+check(partsBad === 0, `life_parts по формуле срединного ранга, safe = 4 процентиля, socio = 3–4 (расхождений: ${partsBad})`);
+
+const socioThree = life.filter(b => VULN[b.id].ind_econom == null).length;
+check(socioThree === 13, `socio из трёх показателей ровно у 13 баррио (найдено ${socioThree})`);
 
 /* --- weights, profiles, penalty, instability --- */
 const W = D.city.lifeWeights || {};
-const weightsOk = near(W.socio, 0.35, 1e-9) && near(W.rent, 0.30, 1e-9)
+const weightsOk = near(W.safe, 0.30, 1e-9) && near(W.socio, 0.35, 1e-9)
   && near(W.am, 0.25, 1e-9) && near(W.quiet, 0.10, 1e-9)
-  && JSON.stringify(Object.keys(W).sort()) === JSON.stringify([...PARTS].sort());
-check(weightsOk, 'city.lifeWeights — balanced: 35/30/25/10, ровно 4 ключа');
+  && JSON.stringify(Object.keys(W).sort()) === JSON.stringify([...WEIGHT_KEYS].sort());
+check(weightsOk, 'city.lifeWeights — balanced: безопасность 30 / доход 35 / сервисы 25 / тишина 10, без rent');
 check(D.city.lifeThresholds === undefined, 'city.lifeThresholds удалён');
 
 const profileExpected = {
-  balanced: { label: 'Баланс', w: [0.35, 0.30, 0.25, 0.10] },
-  budget: { label: 'Бюджет', w: [0.15, 0.55, 0.25, 0.05] },
-  services: { label: 'Сервисы', w: [0.10, 0.25, 0.55, 0.10] }
+  balanced: { label: 'Баланс', w: [0.30, 0.35, 0.25, 0.10], rentOrder: false },
+  budget: { label: 'Бюджет', w: [0.30, 0.35, 0.25, 0.10], rentOrder: true },
+  services: { label: 'Сервисы', w: [0.25, 0.25, 0.40, 0.10], rentOrder: false }
 };
 let profilesBad = 0;
 for (const [key, exp] of Object.entries(profileExpected)) {
   const p = D.city.lifeProfiles?.[key];
   if (!p || p.label !== exp.label) { profilesBad++; continue; }
-  const vals = PARTS.map(k => p.weights?.[k]);
+  const vals = WEIGHT_KEYS.map(k => p.weights?.[k]);
   if (!vals.every((v, i) => near(v, exp.w[i], 1e-9))) profilesBad++;
-  if (p.weights && JSON.stringify(Object.keys(p.weights).sort()) !== JSON.stringify([...PARTS].sort())) profilesBad++;
+  if (p.weights && JSON.stringify(Object.keys(p.weights).sort()) !== JSON.stringify([...WEIGHT_KEYS].sort())) profilesBad++;
+  if (!!p.rentOrder !== exp.rentOrder) profilesBad++;
 }
-check(profilesBad === 0, 'city.lifeProfiles: Баланс / Бюджет / Сервисы и веса 35/30/25/10');
+check(profilesBad === 0, 'city.lifeProfiles: Баланс / Сервисы / Бюджет, веса без rent, rentOrder только у «Бюджета»');
 check(D.city.lifePenaltyAm === 2, 'city.lifePenaltyAm = 2');
 check(D.city.lifeInstability && near(D.city.lifeInstability.delta, 0.05, 1e-9)
   && near(D.city.lifeInstability.threshold, 0.25, 1e-9), 'city.lifeInstability = { delta: 0.05, threshold: 0.25 }');
 
-/* --- scores, ranks, tertiles --- */
+/* --- scores, ranks, tertiles, gate --- */
 const penalty = p => (p.am < 2 ? 2 : 0);
-const scoreOf = (b, w) => PARTS.reduce((s, k) => s + w[k] * b.life_parts[k], 0) - penalty(b.life_parts);
-const catOf = rank => (rank <= 28 ? 'green' : rank <= 56 ? 'amber' : 'red');
-const sortLike = (a, b) => (String(a.code) < String(b.code) ? -1 : String(a.code) > String(b.code) ? 1 : 0);
-const ranked = [...life].sort((a, b) => scoreOf(b, W) - scoreOf(a, W) || sortLike(a, b));
+const scoreOf = (b, w) => WEIGHT_KEYS.reduce((s, k) => s + w[k] * b.life_parts[k], 0) - penalty(b.life_parts);
+const orderOf = (list, w) => [...list].sort((a, b) => scoreOf(b, w) - scoreOf(a, w) || codeCmp(a, b));
+function categories(order) {
+  const cats = new Map();
+  const rest = [];
+  let green = 0;
+  for (const b of order) {
+    if (green < 28 && !b.life_gate) { cats.set(b.id, 'green'); green++; }
+    else rest.push(b);
+  }
+  rest.forEach((b, i) => cats.set(b.id, i < 28 ? 'amber' : 'red'));
+  return cats;
+}
+function rentOrder(order, cats, w) {
+  const catRank = { green: 0, amber: 1, red: 2 };
+  return [...order].sort((a, b) =>
+    catRank[cats.get(a.id)] - catRank[cats.get(b.id)]
+    || b.life_parts.rent - a.life_parts.rent
+    || scoreOf(b, w) - scoreOf(a, w)
+    || codeCmp(a, b));
+}
+function profileOf(w, byRent) {
+  const order = orderOf(life, w);
+  const cats = categories(order);
+  return { order, cats, rankOrder: byRent ? rentOrder(order, cats, w) : order };
+}
 
+const balanced = profileOf({ safe: 0.30, socio: 0.35, am: 0.25, quiet: 0.10 }, false);
 let scoreBad = 0, rankBad = 0, catBad = 0, penaltyBad = 0;
-ranked.forEach((b, i) => {
+balanced.order.forEach((b, i) => {
   const rank = i + 1;
   const score = round(scoreOf(b, W), 2);
   if (!near(b.life_score, score, 0.005)) scoreBad++;
   if (b.life_rank !== rank) rankBad++;
-  if (b.life_cat !== catOf(rank)) catBad++;
+  if (b.life_cat !== balanced.cats.get(b.id)) catBad++;
   if (b.life_penalty !== penalty(b.life_parts)) penaltyBad++;
   if ((b.life_penalty === 2) !== (b.life_parts.am < 2)) penaltyBad++;
 });
-check(scoreBad === 0, `life_score = взвешенная сумма − штраф, 2 знака (расхождений: ${scoreBad})`);
+check(scoreBad === 0, `life_score = 0,30·safe + 0,35·socio + 0,25·am + 0,10·quiet − штраф, rent не входит (расхождений: ${scoreBad})`);
 check(rankBad === 0, `life_rank = место по score, равенство — по code (расхождений: ${rankBad})`);
-check(catBad === 0, `life_cat = терцили 28/28/27 без понижения категории (расхождений: ${catBad})`);
+check(catBad === 0, `life_cat = верхняя/средняя/нижняя треть с gate (расхождений: ${catBad})`);
 check(penaltyBad === 0, `life_penalty = 2 ⇔ am < 2 (расхождений: ${penaltyBad})`);
+check(!balanced.order.slice(0, 28).some(b => b.life_gate) && [...balanced.cats.entries()].every(([id, c]) => c !== 'green' || !byId.get(id).life_gate),
+  'среди зелёных нет ни одного life_gate');
 
 const counts = barrios.reduce((a, b) => { a[b.life_cat] = (a[b.life_cat] || 0) + 1; return a; }, {});
 check(counts.green === 28 && counts.amber === 28 && counts.red === 27 && counts.na === 4,
@@ -150,15 +237,50 @@ check(counts.green === 28 && counts.amber === 28 && counts.red === 27 && counts.
 check(JSON.stringify(D.city.lifeCounts) === JSON.stringify({ green: 28, amber: 28, red: 27, na: 4 }),
   'city.lifeCounts = 28 / 28 / 27 / 4');
 
+const services = profileOf({ safe: 0.25, socio: 0.25, am: 0.40, quiet: 0.10 }, false);
+const budgetExpected = rentOrder(balanced.order, balanced.cats, { safe: 0.30, socio: 0.35, am: 0.25, quiet: 0.10 });
+let profileCountBad = 0;
+for (const [key, prof] of [['services', services]]) {
+  const c = { green: 0, amber: 0, red: 0 };
+  for (const b of life) c[prof.cats.get(b.id)]++;
+  if (c.green !== 28 || c.amber !== 28 || c.red !== 27) profileCountBad++;
+  if ([...prof.cats.entries()].some(([id, cat]) => cat === 'green' && byId.get(id).life_gate)) profileCountBad++;
+}
+check(profileCountBad === 0, 'профиль «Сервисы»: 28 / 28 / 27 и ни одного gate в зелёных');
+check([...budgetExpected].every(b => b.life_cat === balanced.cats.get(b.id)), 'цвета «Бюджета» совпадают с «Балансом»');
+const budgetCats = budgetExpected.map(b => balanced.cats.get(b.id));
+check(budgetCats.filter(c => c === 'green').length === 28
+  && budgetCats.filter(c => c === 'amber').length === 28
+  && budgetCats.filter(c => c === 'red').length === 27, '«Бюджет»: 28 зелёных / 28 янтарных / 27 красных');
+let budgetOrderBad = 0;
+for (let i = 1; i < budgetExpected.length; i++) {
+  const a = budgetExpected[i - 1], b = budgetExpected[i];
+  const ca = balanced.cats.get(a.id), cb = balanced.cats.get(b.id);
+  const cr = { green: 0, amber: 1, red: 2 };
+  if (cr[ca] > cr[cb]) budgetOrderBad++;
+  else if (ca === cb && a.life_parts.rent < b.life_parts.rent) budgetOrderBad++;
+  else if (ca === cb && a.life_parts.rent === b.life_parts.rent && scoreOf(a, W) < scoreOf(b, W)) budgetOrderBad++;
+}
+check(budgetOrderBad === 0, `«Бюджет»: порядок цвет → rent убыв. → score → code (нарушений: ${budgetOrderBad})`);
+
+/* --- rent does not affect colour --- */
+const noRentParts = new Map(life.map(b => [b.id, { ...b.life_parts, rent: 0 }]));
+const noRentOrder = [...life].sort((a, b) =>
+  (WEIGHT_KEYS.reduce((s, k) => s + W[k] * noRentParts.get(b.id)[k], 0) - penalty(noRentParts.get(b.id)))
+  - (WEIGHT_KEYS.reduce((s, k) => s + W[k] * noRentParts.get(a.id)[k], 0) - penalty(noRentParts.get(a.id)))
+  || codeCmp(a, b));
+const noRentCats = categories(noRentOrder);
+check(life.every(b => noRentCats.get(b.id) === b.life_cat), 'замена rent на 0 у всех не меняет life_cat в «Балансе» (rent не в балле)');
+
 /* --- stability (8 weight variants) --- */
 const variants = [];
-for (const k of PARTS) {
+for (const k of WEIGHT_KEYS) {
   for (const d of [0.05, -0.05]) {
     const w = { ...W };
     w[k] += d;
-    for (const kk of PARTS) w[kk] = Math.max(0.01, w[kk]);
-    const total = PARTS.reduce((s, kk) => s + w[kk], 0);
-    for (const kk of PARTS) w[kk] /= total;
+    for (const kk of WEIGHT_KEYS) w[kk] = Math.max(0.01, w[kk]);
+    const total = WEIGHT_KEYS.reduce((s, kk) => s + w[kk], 0);
+    for (const kk of WEIGHT_KEYS) w[kk] /= total;
     variants.push(w);
   }
 }
@@ -166,9 +288,8 @@ const flipExpected = new Map();
 for (const b of life) {
   let f = 0;
   for (const w of variants) {
-    const order = [...life].sort((x, y) => scoreOf(y, w) - scoreOf(x, w) || sortLike(x, y));
-    const i = order.findIndex(x => x.id === b.id);
-    if (catOf(i + 1) !== b.life_cat) f++;
+    const cats = categories(orderOf(life, w));
+    if (cats.get(b.id) !== b.life_cat) f++;
   }
   flipExpected.set(b.id, round(f / variants.length, 3));
 }
@@ -177,20 +298,26 @@ for (const b of life) {
   if (!near(b.life_flip, flipExpected.get(b.id), 0.001)) flipBad++;
   if (b.life_unstable !== (flipExpected.get(b.id) >= 0.25)) unstableBad++;
 }
-check(flipBad === 0, `life_flip = доля 8 вариантов весов ±5 п.п. (расхождений: ${flipBad})`);
+check(flipBad === 0, `life_flip = доля 8 вариантов весов ±5 п.п. с gate (расхождений: ${flipBad})`);
 check(unstableBad === 0, `life_unstable = life_flip ≥ 0.25 (расхождений: ${unstableBad})`);
 const unstable = life.filter(b => b.life_unstable).map(b => b.n).sort();
-check(JSON.stringify(unstable) === JSON.stringify(['Borbotó', 'El Carme', 'El Mercat', 'La Roqueta', 'La Xerea', 'Na Rovella', 'Natzaret', 'Trinitat'].sort()),
+check(JSON.stringify(unstable) === JSON.stringify(['El Mercat', 'El Calvari', 'Els Orriols', 'Favara', 'En Corts', 'Beteró', 'El Palmar'].sort()),
   `неустойчивые: ${unstable.join(', ')}`);
+const flipControls = { 'El Mercat': 0.5, 'El Calvari': 0.25, 'Els Orriols': 0.5, 'Favara': 0.25, 'En Corts': 0.375, 'Beteró': 0.375, 'El Palmar': 0.5 };
+const flipControlBad = Object.entries(flipControls).filter(([n, v]) => !near(byName.get(n)?.life_flip, v, 0.001));
+check(flipControlBad.length === 0, `контрольные life_flip: El Mercat 0,5 / El Calvari 0,25 / Els Orriols 0,5 / Favara 0,25 / En Corts 0,375 / Beteró 0,375 / El Palmar 0,5${flipControlBad.length ? ' — ' + flipControlBad.map(x => x[0]).join(', ') : ''}`);
 
+/* --- controls from the reference --- */
 const controls = {
-  'Benimaclet': [6, 6.53, 'green'], 'Exposició': [2, 7.10, 'green'],
-  'Natzaret': [28, 5.42, 'green'], 'Patraix': [22, 5.91, 'green'],
-  'El Pla del Remei': [17, 6.02, 'green'],
-  'La Xerea': [30, 5.41, 'amber'], 'Massarojos': [38, 5.04, 'amber'],
-  'Beniferri': [49, 4.42, 'amber'],
-  'Borbotó': [57, 4.06, 'red'], 'Carpesa': [63, 3.76, 'red'],
-  'El Perellonet': [77, 2.39, 'red']
+  'Sant Francesc': [1, 7.82, 'green'], 'Exposició': [3, 7.75, 'green'],
+  'El Pla del Remei': [4, 7.41, 'green'], 'La Xerea': [8, 7.02, 'green'],
+  'Campanar': [14, 6.47, 'green'], 'Russafa': [21, 5.84, 'green'],
+  'Trinitat': [23, 5.79, 'green'], 'Patraix': [24, 5.70, 'green'],
+  'El Carme': [30, 5.53, 'amber'], 'Benimaclet': [31, 5.50, 'amber'],
+  'Ciutat Fallera': [42, 4.75, 'amber'], 'La Fonteta de Sant Lluís': [52, 3.84, 'amber'],
+  'Els Orriols': [57, 3.52, 'red'], 'El Perellonet': [61, 3.36, 'red'],
+  'Natzaret': [63, 3.29, 'red'], 'El Cabanyal-el Canyamelar': [70, 2.84, 'red'],
+  'La Malva-rosa': [79, 1.94, 'red'], 'La Torre': [82, 1.09, 'red'], 'El Grau': [83, 0.19, 'red']
 };
 const controlBad = [];
 for (const [name, [rank, score, cat]] of Object.entries(controls)) {
@@ -200,7 +327,22 @@ for (const [name, [rank, score, cat]] of Object.entries(controls)) {
     controlBad.push(`${name}: ${b.life_rank}/${b.life_score}/${b.life_cat} ≠ ${rank}/${score}/${cat}`);
   }
 }
-check(controlBad.length === 0, `контрольные места и баллы${controlBad.length ? ' — ' + controlBad.join(', ') : ''}`);
+check(controlBad.length === 0, `контрольные места и баллы «Баланса»${controlBad.length ? ' — ' + controlBad.join(', ') : ''}`);
+
+const serviceControls = { 'Sant Francesc': [1, 8.02], 'Benimaclet': [24, null], 'Ciutat Fallera': [26, null], 'Natzaret': [48, 4.44], 'Massarojos': [63, null] };
+const serviceBad = [];
+for (const [name, [rank, score]] of Object.entries(serviceControls)) {
+  const b = byName.get(name);
+  const i = services.rankOrder.findIndex(x => x.id === b?.id);
+  if (!b || i + 1 !== rank) { serviceBad.push(`${name}: ${i + 1} ≠ ${rank}`); continue; }
+  if (score != null && !near(round(scoreOf(b, { safe: 0.25, socio: 0.25, am: 0.40, quiet: 0.10 }), 2), score, 0.005)) {
+    serviceBad.push(`${name}: балл ≠ ${score}`);
+  }
+}
+check(serviceBad.length === 0, `«Сервисы»: Sant Francesc #1 8,02 / Benimaclet #24 / Ciutat Fallera #26 amber / Natzaret #48 4,44 / Massarojos #63${serviceBad.length ? ' — ' + serviceBad.join(', ') : ''}`);
+check(services.cats.get('benimaclet') === 'green' && services.cats.get('ciutat-fallera') === 'amber'
+  && services.cats.get('natzaret') === 'amber' && services.cats.get('massarojos') === 'red',
+  '«Сервисы»: Benimaclet зелёный, Ciutat Fallera янтарный (gate), Natzaret янтарный, Massarojos красный');
 
 for (const b of barrios.filter(x => !complete(x))) {
   if (b.life_score !== null || b.life_rank !== null || b.life_cat !== 'na'
@@ -208,6 +350,17 @@ for (const b of barrios.filter(x => !complete(x))) {
     errors.push(`${b.n}: NA должен иметь null score/rank/parts/penalty/flip/unstable и life_cat=na`);
   }
 }
+
+/* --- city meta --- */
+check(D.city.safetyMeta && D.city.safetyMeta.source && D.city.safetyMeta.url
+  && D.city.safetyMeta.year === 2024 && D.city.safetyMeta.level && Array.isArray(D.city.safetyMeta.caveats)
+  && D.city.safetyMeta.n === 2356, 'city.safetyMeta: источник / URL / 2024 / округ / n / оговорки');
+check(D.city.vulnMeta && D.city.vulnMeta.source && D.city.vulnMeta.url
+  && D.city.vulnMeta.year === 2021 && D.city.vulnMeta.level && Array.isArray(D.city.vulnMeta.caveats)
+  && /70 из 87/.test(D.city.vulnMeta.coverage || ''), 'city.vulnMeta: источник / URL / 2021 / баррио / 70 из 87 / оговорки');
+check(D.city.safetyCity && near(D.city.safetyCity.rating, 6.76, 0.001)
+  && near(D.city.safetyCity.night, 35.3, 0.001) && near(D.city.safetyCity.victim, 9.4, 0.001),
+  'city.safetyCity = { rating: 6,76, night: 35,3, victim: 9,4 }');
 
 /* --- market rent --- */
 const fallbackNames = ['Beniferri', 'Benifaraig', 'Borbotó', 'Mauella', 'Les Cases de Bàrcena',
@@ -221,7 +374,6 @@ for (const b of barrios) {
   if (!d) continue;
   if (b.market_fallback) {
     if (!near(b.market_m2_2026, d.market.m2, 0.01)) m2FallbackBad++;
-    // 6 баррио с известной площадью: месячная = цена округа × площадь баррио.
     if (b.det?.sup != null) {
       if (!near(b.market_rent_2026, b.market_m2_2026 * b.det.sup, 1)) rentFallbackAreaBad++;
     } else if (!near(b.market_rent_2026, d.market.month, 1)) rentFallbackBad++;
