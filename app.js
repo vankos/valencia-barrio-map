@@ -1044,6 +1044,7 @@ window.addEventListener('resize', () => {
   const mobile = isWeightsMobile();
   weightsPop.setAttribute('aria-modal', String(mobile));
   if (mobile) {
+    weightsPop.classList.add('is-open');
     if (weightsBackdrop) { weightsBackdrop.hidden = false; weightsBackdrop.classList.add('is-open'); }
     document.body.classList.add('weights-lock');
   } else {
