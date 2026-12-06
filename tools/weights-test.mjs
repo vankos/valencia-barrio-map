@@ -7,7 +7,8 @@ const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const partsMatch = source.match(/const LIFE_PARTS = \[([^\]]+)\];/);
 if (!partsMatch) throw new Error('LIFE_PARTS не найден в app.js');
 const LIFE_PARTS = partsMatch[1].split(',').map(s => s.trim().replace(/^['"]|['"]$/g, ''));
-assert.deepEqual(LIFE_PARTS, ['safe', 'socio', 'serv', 'green', 'quiet']);
+assert.deepEqual(LIFE_PARTS, ['socio', 'serv', 'green', 'quiet']);
+assert.ok(!LIFE_PARTS.includes('safe'), 'безопасность не должна быть в весах life-балла');
 
 const fnMatch = source.match(/function redistributeWeights\([\s\S]*?\n\}/);
 if (!fnMatch) throw new Error('redistributeWeights не найден в app.js');
@@ -24,34 +25,32 @@ const eq = (p, expected, name) => {
   checks++;
 };
 
-/* Примеры из спеки §3.3 */
-eq(pct(redistributeWeights(asUnits(pct({ safe: 25, socio: 30, serv: 15, green: 20, quiet: 10 })), 'green', 40)),
-  { safe: 19, socio: 23, serv: 11, green: 40, quiet: 7 }, 'спека: зелень → 40');
-eq(pct(redistributeWeights(asUnits(pct({ safe: 20, socio: 20, serv: 20, green: 20, quiet: 20 })), 'safe', 40)),
-  { safe: 40, socio: 15, serv: 15, green: 15, quiet: 15 }, 'спека: равенство → 40');
-eq(pct(redistributeWeights(asUnits(pct({ safe: 100, socio: 0, serv: 0, green: 0, quiet: 0 })), 'safe', 40)),
-  { safe: 40, socio: 15, serv: 15, green: 15, quiet: 15 }, 'спека: один 100 → 40');
-eq(pct(redistributeWeights(asUnits(pct({ safe: 0, socio: 30, serv: 30, green: 20, quiet: 20 })), 'socio', 40)),
-  { safe: 0, socio: 40, serv: 26, green: 17, quiet: 17 }, 'спека: доход → 40');
-eq(pct(redistributeWeights(asUnits(pct({ safe: 25, socio: 30, serv: 0, green: 25, quiet: 20 })), 'serv', 10)),
-  { safe: 23, socio: 27, serv: 10, green: 22, quiet: 18 }, 'спека: сервисы 0 → 10');
+/* Четыре взвешенных критерия: безопасность в балл не входит. */
+eq(pct(redistributeWeights(asUnits(pct({ socio: 40, serv: 20, green: 27, quiet: 13 })), 'green', 40)),
+  { socio: 33, serv: 16, green: 40, quiet: 11 }, 'баланс: зелень → 40');
+eq(pct(redistributeWeights(asUnits(pct({ socio: 25, serv: 25, green: 25, quiet: 25 })), 'socio', 40)),
+  { socio: 40, serv: 20, green: 20, quiet: 20 }, 'равенство → 40');
+eq(pct(redistributeWeights(asUnits(pct({ socio: 100, serv: 0, green: 0, quiet: 0 })), 'socio', 40)),
+  { socio: 40, serv: 20, green: 20, quiet: 20 }, 'один 100 → 40');
+eq(pct(redistributeWeights(asUnits(pct({ socio: 34, serv: 40, green: 13, quiet: 13 })), 'green', 40)),
+  { socio: 23, serv: 28, green: 40, quiet: 9 }, '«Сервисы»: зелень → 40');
 
 /* Нули, клампы и равенства */
-eq(pct(redistributeWeights(asUnits(pct({ safe: 25, socio: 30, serv: 15, green: 20, quiet: 10 })), 'serv', 0)),
-  { safe: 29, socio: 35, serv: 0, green: 24, quiet: 12 }, 't=0 отдаёт остаток');
-eq(pct(redistributeWeights(asUnits(pct({ safe: 25, socio: 30, serv: 15, green: 20, quiet: 10 })), 'serv', 100)),
-  { safe: 0, socio: 0, serv: 100, green: 0, quiet: 0 }, 't=100 обнуляет остальных');
-eq(pct(redistributeWeights(asUnits(pct({ safe: 0, socio: 0, serv: 0, green: 0, quiet: 100 })), 'safe', 25)),
-  { safe: 25, socio: 0, serv: 0, green: 0, quiet: 75 }, 'подъём нуля забирает у единственного ненулевого');
-eq(pct(redistributeWeights(asUnits(pct({ safe: 0, socio: 0, serv: 0, green: 0, quiet: 0 })), 'quiet', 10)),
-  { safe: 23, socio: 23, serv: 22, green: 22, quiet: 10 }, 'все нули → равные доли с largest remainder');
-eq(pct(redistributeWeights(asUnits(pct({ safe: 25, socio: 30, serv: 15, green: 20, quiet: 10 })), 'green', -5)),
-  { safe: 31, socio: 38, serv: 19, green: 0, quiet: 12 }, 'кламп снизу');
+eq(pct(redistributeWeights(asUnits(pct({ socio: 40, serv: 20, green: 27, quiet: 13 })), 'serv', 0)),
+  { socio: 50, serv: 0, green: 34, quiet: 16 }, 't=0 отдаёт остаток');
+eq(pct(redistributeWeights(asUnits(pct({ socio: 40, serv: 20, green: 27, quiet: 13 })), 'serv', 100)),
+  { socio: 0, serv: 100, green: 0, quiet: 0 }, 't=100 обнуляет остальных');
+eq(pct(redistributeWeights(asUnits(pct({ socio: 0, serv: 0, green: 0, quiet: 100 })), 'socio', 25)),
+  { socio: 25, serv: 0, green: 0, quiet: 75 }, 'подъём нуля забирает у единственного ненулевого');
+eq(pct(redistributeWeights(asUnits(pct({ socio: 0, serv: 0, green: 0, quiet: 0 })), 'quiet', 10)),
+  { socio: 30, serv: 30, green: 30, quiet: 10 }, 'все нули → равные доли');
+eq(pct(redistributeWeights(asUnits(pct({ socio: 40, serv: 20, green: 27, quiet: 13 })), 'green', -5)),
+  { socio: 55, serv: 27, green: 0, quiet: 18 }, 'кламп снизу');
 
 /* 1000 случайных последовательностей: как будто двигаем разные ползунки */
 let seed = 20261206;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-let current = asUnits(pct({ safe: 25, socio: 30, serv: 15, green: 20, quiet: 10 }));
+let current = asUnits(pct({ socio: 40, serv: 20, green: 27, quiet: 13 }));
 for (let i = 0; i < 1000; i++) {
   const moved = LIFE_PARTS[Math.floor(rnd() * LIFE_PARTS.length)];
   const target = Math.floor(rnd() * 101);

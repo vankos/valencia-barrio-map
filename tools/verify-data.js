@@ -122,7 +122,7 @@ check(JSON.stringify(greenGateNames) === JSON.stringify(greenGateExpected),
   `gate по зелени у 16: ${greenGateNames.join(', ')}`);
 
 const PART_KEYS = ['safe', 'socio', 'serv', 'green', 'quiet', 'rent'];
-const WEIGHT_KEYS = ['safe', 'socio', 'serv', 'green', 'quiet'];
+const WEIGHT_KEYS = ['socio', 'serv', 'green', 'quiet'];
 const incs = life.map(b => b.r24);
 const jobs = life.map(b => -b.unemp_share_2026);
 const aids = life.map(b => -b.det.ayudas);
@@ -178,16 +178,17 @@ check(socioThree === 13, `socio из трёх показателей ровно 
 
 /* --- weights, profiles, penalty, instability --- */
 const W = D.city.lifeWeights || {};
-const weightsOk = near(W.safe, 0.25, 1e-9) && near(W.socio, 0.30, 1e-9)
-  && near(W.serv, 0.15, 1e-9) && near(W.green, 0.20, 1e-9) && near(W.quiet, 0.10, 1e-9)
+const weightsOk = near(W.socio, 0.40, 1e-9) && near(W.serv, 0.20, 1e-9)
+  && near(W.green, 0.27, 1e-9) && near(W.quiet, 0.13, 1e-9)
   && JSON.stringify(Object.keys(W).sort()) === JSON.stringify([...WEIGHT_KEYS].sort());
-check(weightsOk, 'city.lifeWeights — balanced: безопасность 25 / доход 30 / сервисы 15 / зелень 20 / тишина 10, без rent');
+check(weightsOk, 'city.lifeWeights — balanced: доход 40 / сервисы 20 / зелень 27 / тишина 13, без безопасности и rent');
+check(!Object.prototype.hasOwnProperty.call(W, 'safe'), 'безопасность не входит в веса life-балла');
 check(D.city.lifeThresholds === undefined, 'city.lifeThresholds удалён');
 
 const profileExpected = {
-  balanced: { label: 'Баланс', w: [0.25, 0.30, 0.15, 0.20, 0.10], rentOrder: false },
-  budget: { label: 'Бюджет', w: [0.25, 0.30, 0.15, 0.20, 0.10], rentOrder: true },
-  services: { label: 'Сервисы', w: [0.25, 0.25, 0.30, 0.10, 0.10], rentOrder: false }
+  balanced: { label: 'Баланс', w: [0.40, 0.20, 0.27, 0.13], rentOrder: false },
+  budget: { label: 'Бюджет', w: [0.40, 0.20, 0.27, 0.13], rentOrder: true },
+  services: { label: 'Сервисы', w: [0.34, 0.40, 0.13, 0.13], rentOrder: false }
 };
 let profilesBad = 0;
 for (const [key, exp] of Object.entries(profileExpected)) {
@@ -234,7 +235,7 @@ function profileOf(w, byRent) {
   return { order, cats, rankOrder: byRent ? rentOrder(order, cats, w) : order };
 }
 
-const balanced = profileOf({ safe: 0.25, socio: 0.30, serv: 0.15, green: 0.20, quiet: 0.10 }, false);
+const balanced = profileOf({ socio: 0.40, serv: 0.20, green: 0.27, quiet: 0.13 }, false);
 let scoreBad = 0, rankBad = 0, catBad = 0, penaltyBad = 0;
 balanced.order.forEach((b, i) => {
   const rank = i + 1;
@@ -245,7 +246,7 @@ balanced.order.forEach((b, i) => {
   if (b.life_penalty !== penalty(b.life_parts)) penaltyBad++;
   if ((b.life_penalty === 2) !== (b.life_parts.serv < 2)) penaltyBad++;
 });
-check(scoreBad === 0, `life_score = 0,25·safe + 0,30·socio + 0,15·serv + 0,20·green + 0,10·quiet − штраф, rent не входит (расхождений: ${scoreBad})`);
+check(scoreBad === 0, `life_score = 0,40·socio + 0,20·serv + 0,27·green + 0,13·quiet − штраф, safe/rent не входят (расхождений: ${scoreBad})`);
 check(rankBad === 0, `life_rank = место по score, равенство — по code (расхождений: ${rankBad})`);
 check(catBad === 0, `life_cat = верхняя/средняя/нижняя треть с gate (расхождений: ${catBad})`);
 check(penaltyBad === 0, `life_penalty = 2 ⇔ serv < 2, зелень не учитывается (расхождений: ${penaltyBad})`);
@@ -258,8 +259,8 @@ check(counts.green === 28 && counts.amber === 28 && counts.red === 27 && counts.
 check(JSON.stringify(D.city.lifeCounts) === JSON.stringify({ green: 28, amber: 28, red: 27, na: 4 }),
   'city.lifeCounts = 28 / 28 / 27 / 4');
 
-const services = profileOf({ safe: 0.25, socio: 0.25, serv: 0.30, green: 0.10, quiet: 0.10 }, false);
-const budgetExpected = rentOrder(balanced.order, balanced.cats, { safe: 0.25, socio: 0.30, serv: 0.15, green: 0.20, quiet: 0.10 });
+const services = profileOf({ socio: 0.34, serv: 0.40, green: 0.13, quiet: 0.13 }, false);
+const budgetExpected = rentOrder(balanced.order, balanced.cats, { socio: 0.40, serv: 0.20, green: 0.27, quiet: 0.13 });
 let profileCountBad = 0;
 for (const [key, prof] of [['services', services]]) {
   const c = { green: 0, amber: 0, red: 0 };
@@ -293,8 +294,7 @@ const noRentOrder = [...life].sort((a, b) =>
 const noRentCats = categories(noRentOrder);
 check(life.every(b => noRentCats.get(b.id) === b.life_cat), 'замена rent на 0 у всех не меняет life_cat в «Балансе» (rent не в балле)');
 
-/* --- stability (8 weight variants) --- */
-const variants = [];
+/* --- stability (8 weight variants) --- */const variants = [];
 for (const k of WEIGHT_KEYS) {
   for (const d of [0.05, -0.05]) {
     const w = { ...W };
@@ -319,28 +319,28 @@ for (const b of life) {
   if (!near(b.life_flip, flipExpected.get(b.id), 0.001)) flipBad++;
   if (b.life_unstable !== (flipExpected.get(b.id) >= 0.25)) unstableBad++;
 }
-check(flipBad === 0, `life_flip = доля 10 вариантов весов ±5 п.п. с gate (расхождений: ${flipBad})`);
+check(flipBad === 0, `life_flip = доля 8 вариантов весов ±5 п.п. с gate (расхождений: ${flipBad})`);
 check(unstableBad === 0, `life_unstable = life_flip ≥ 0.25 (расхождений: ${unstableBad})`);
 const unstable = life.filter(b => b.life_unstable).map(b => b.n).sort();
-check(JSON.stringify(unstable) === JSON.stringify(['Natzaret']),
+check(JSON.stringify(unstable) === JSON.stringify(['Benimàmet', 'Faitanar', 'La Llum', 'La Malva-rosa', 'Malilla', 'Sant Marcel·lí'].sort()),
   `неустойчивые: ${unstable.join(', ')}`);
-const flipControls = { 'Benimaclet': 0, 'Beteró': 0, 'El Palmar': 0, 'El Calvari': 0.2, 'Ciutat Jardí': 0, 'En Corts': 0, 'La Llum': 0.2, 'Trinitat': 0, 'Safranar': 0, 'Natzaret': 0.3 };
+const flipControls = { 'Benimaclet': 0, 'Beteró': 0, 'El Palmar': 0, 'El Calvari': 0, 'Ciutat Jardí': 0, 'En Corts': 0, 'La Llum': 0.375, 'Trinitat': 0, 'Safranar': 0, 'Natzaret': 0, 'Sant Marcel·lí': 0.25, 'Malilla': 0.375, 'La Malva-rosa': 0.5, 'Benimàmet': 0.5, 'Faitanar': 0.625 };
 const flipControlBad = Object.entries(flipControls).filter(([n, v]) => !near(byName.get(n)?.life_flip, v, 0.001));
-check(flipControlBad.length === 0, `контрольные life_flip: Benimaclet 0 / Beteró 0 / El Palmar 0 / El Calvari 0,2 / Ciutat Jardí 0 / En Corts 0 / La Llum 0,2 / Trinitat 0 / Safranar 0 / Natzaret 0,3${flipControlBad.length ? ' — ' + flipControlBad.map(x => x[0]).join(', ') : ''}`);
+check(flipControlBad.length === 0, `контрольные life_flip: La Llum 0,375 / Sant Marcel·lí 0,25 / Malilla 0,375 / La Malva-rosa 0,5 / Benimàmet 0,5 / Faitanar 0,625${flipControlBad.length ? ' — ' + flipControlBad.map(x => x[0]).join(', ') : ''}`);
 
 /* --- controls from the reference --- */
 const controls = {
-  'Sant Francesc': [1, 7.63, 'green'], 'Exposició': [2, 7.52, 'green'],
-  'La Xerea': [4, 7.14, 'green'], 'El Pla del Remei': [7, 6.89, 'green'],
-  'Campanar': [14, 6.32, 'green'], 'Sant Isidre': [15, 6.06, 'green'],
-  'El Mercat': [29, 5.61, 'amber'], 'El Carme': [12, 6.41, 'green'],
-  'Russafa': [28, 5.67, 'green'], 'Benimaclet': [33, 5.08, 'amber'],
-  'Safranar': [19, 5.87, 'green'], 'Trinitat': [18, 5.96, 'green'],
-  'Patraix': [26, 5.77, 'green'], 'Ciutat Fallera': [35, 5.04, 'amber'],
-  'La Fonteta de Sant Lluís': [50, 4.07, 'amber'], 'El Perellonet': [73, 2.74, 'red'],
-  'Els Orriols': [63, 3.35, 'red'], 'Natzaret': [55, 3.75, 'amber'],
-  'El Cabanyal-el Canyamelar': [62, 3.39, 'red'], 'Beniferri': [66, 3.18, 'red'],
-  'La Malva-rosa': [71, 2.87, 'red'], 'La Torre': [82, 1.05, 'red'], 'El Grau': [83, 0.27, 'red']
+  'Sant Francesc': [2, 8.11, 'green'], 'Exposició': [1, 8.30, 'green'],
+  'La Xerea': [7, 7.46, 'green'], 'El Pla del Remei': [5, 7.51, 'green'],
+  'Campanar': [14, 6.61, 'green'], 'Sant Isidre': [20, 6.00, 'green'],
+  'El Mercat': [32, 5.39, 'amber'], 'El Carme': [15, 6.49, 'green'],
+  'Russafa': [21, 5.88, 'green'], 'Benimaclet': [38, 5.02, 'amber'],
+  'Safranar': [24, 5.76, 'green'], 'Trinitat': [13, 6.77, 'green'],
+  'Patraix': [27, 5.62, 'green'], 'Ciutat Fallera': [37, 5.05, 'amber'],
+  'La Fonteta de Sant Lluís': [60, 3.44, 'red'], 'El Perellonet': [75, 1.80, 'red'],
+  'Els Orriols': [62, 3.30, 'red'], 'Natzaret': [43, 4.76, 'amber'],
+  'El Cabanyal-el Canyamelar': [49, 4.28, 'amber'], 'Beniferri': [54, 3.75, 'amber'],
+  'La Malva-rosa': [56, 3.59, 'amber'], 'La Torre': [83, -0.44, 'red'], 'El Grau': [82, 0.78, 'red']
 };
 const controlBad = [];
 for (const [name, [rank, score, cat]] of Object.entries(controls)) {
@@ -352,17 +352,17 @@ for (const [name, [rank, score, cat]] of Object.entries(controls)) {
 }
 check(controlBad.length === 0, `контрольные места и баллы «Баланса»${controlBad.length ? ' — ' + controlBad.join(', ') : ''}`);
 
-const serviceControls = { 'Sant Francesc': [1, 7.88], 'Benimaclet': [18, 6.15], 'Ciutat Fallera': [44, 4.74], 'Natzaret': [55, 3.85], 'Massarojos': [58, 3.74] };
+const serviceControls = { 'Sant Francesc': [1, 8.46], 'Benimaclet': [15, 6.48], 'Ciutat Fallera': [48, 4.59], 'Natzaret': [44, 4.84], 'Massarojos': [60, 3.46] };
 const serviceBad = [];
 for (const [name, [rank, score]] of Object.entries(serviceControls)) {
   const b = byName.get(name);
   const i = services.rankOrder.findIndex(x => x.id === b?.id);
   if (!b || i + 1 !== rank) { serviceBad.push(`${name}: ${i + 1} ≠ ${rank}`); continue; }
-  if (score != null && !near(round(scoreOf(b, { safe: 0.25, socio: 0.25, serv: 0.30, green: 0.10, quiet: 0.10 }), 2), score, 0.005)) {
+  if (score != null && !near(round(scoreOf(b, { socio: 0.34, serv: 0.40, green: 0.13, quiet: 0.13 }), 2), score, 0.005)) {
     serviceBad.push(`${name}: балл ≠ ${score}`);
   }
 }
-check(serviceBad.length === 0, `«Сервисы»: Sant Francesc #1 7,88 / Benimaclet #18 6,15 / Ciutat Fallera #44 amber / Natzaret #55 3,85 / Massarojos #58${serviceBad.length ? ' — ' + serviceBad.join(', ') : ''}`);
+check(serviceBad.length === 0, `«Сервисы»: Sant Francesc #1 8,46 / Benimaclet #15 6,48 / Ciutat Fallera #48 amber / Natzaret #44 4,84 / Massarojos #60${serviceBad.length ? ' — ' + serviceBad.join(', ') : ''}`);
 check(services.cats.get('benimaclet') === 'amber' && services.cats.get('ciutat-fallera') === 'amber'
   && services.cats.get('natzaret') === 'amber' && services.cats.get('massarojos') === 'red',
   '«Сервисы»: Benimaclet янтарный (gate по зелени), Ciutat Fallera янтарный (gate), Natzaret янтарный, Massarojos красный');

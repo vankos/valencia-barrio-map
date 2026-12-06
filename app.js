@@ -395,9 +395,8 @@ const LIFE = {
   red: { label: 'Нижняя треть', short: 'Низ', color: '#b3452f' },
   na: { label: 'Нет данных', short: 'Нет данных', color: '#b9ae9d' }
 };
-const LIFE_PARTS = ['safe', 'socio', 'serv', 'green', 'quiet'];
+const LIFE_PARTS = ['socio', 'serv', 'green', 'quiet'];
 const LIFE_PART_META = {
-  safe: { label: 'Безопасность', hint: 'опрос мэрии по округу', color: '#2f7d4f' },
   socio: { label: 'Доход и занятость', hint: 'доход, занятость, уязвимость', color: '#7fa7a3' },
   serv: { label: 'Сервисы', hint: 'транспорт и повседневные услуги', color: '#7b6a9a' },
   green: { label: 'Зелень', hint: 'парки, сады, газоны', color: '#6f8f3f' },
@@ -408,9 +407,9 @@ const LIFE_PENALTY_SERV_THRESHOLD = 2;
 const LIFE_GREEN_GATE = CITY.lifeGreenGate != null ? CITY.lifeGreenGate : 2;
 const LIFE_INSTABILITY = CITY.lifeInstability || { delta: 0.05, threshold: 0.25 };
 const LIFE_PROFILES = CITY.lifeProfiles || {
-  balanced: { label: 'Баланс', weights: CITY.lifeWeights || { safe: 0.25, socio: 0.30, serv: 0.15, green: 0.20, quiet: 0.10 } },
-  services: { label: 'Сервисы', weights: { safe: 0.25, socio: 0.25, serv: 0.30, green: 0.10, quiet: 0.10 } },
-  budget: { label: 'Бюджет', weights: { safe: 0.25, socio: 0.30, serv: 0.15, green: 0.20, quiet: 0.10 }, rentOrder: true }
+  balanced: { label: 'Баланс', weights: CITY.lifeWeights || { socio: 0.40, serv: 0.20, green: 0.27, quiet: 0.13 } },
+  services: { label: 'Сервисы', weights: { socio: 0.34, serv: 0.40, green: 0.13, quiet: 0.13 } },
+  budget: { label: 'Бюджет', weights: { socio: 0.40, serv: 0.20, green: 0.27, quiet: 0.13 }, rentOrder: true }
 };
 const LIFE_PROFILE_ORDER = ['balanced', 'services', 'budget'];
 const LIFE_PROFILE_DATIVE = { balanced: 'Балансу', services: 'Сервисам', budget: 'Бюджету' };
@@ -701,9 +700,12 @@ const lifeProfileLabel = () => lifeProfileData().label;
 const lifePercentages = () => LIFE_PARTS.map(k => Math.round(lifeWeights[k] * 100));
 const lifeWeightsLine = () => {
   const w = lifePercentages();
-  const base = `безопасность (опрос округа) ${w[0]} %, доход и занятость ${w[1]} %, сервисы (транспорт и услуги) ${w[2]} %, зелень ${w[3]} %, тишина ${w[4]} %`;
-  if (lifeCustom) return base;
-  return lifeRentOrder ? `веса как в «Балансе» (${base}); внутри цвета — дешевле выше` : base;
+  const base = `доход и занятость ${w[0]} %, сервисы (транспорт и услуги) ${w[1]} %, зелень ${w[2]} %, тишина ${w[3]} %`;
+  const safeNote = 'безопасность — отдельно, вне балла';
+  if (lifeCustom) return `${base}; ${safeNote}`;
+  return lifeRentOrder
+    ? `веса как в «Балансе» (${base}); внутри цвета — дешевле выше; ${safeNote}`
+    : `${base}; ${safeNote}`;
 };
 
 function recomputeLife() {
@@ -867,26 +869,6 @@ function renderWeightsPanel() {
   syncWeightsPanel(false);
 }
 
-function positionWeightsPanel() {
-  if (!weightsPop) return;
-  if (isWeightsMobile()) {
-    weightsPop.style.left = '';
-    weightsPop.style.top = '';
-    return;
-  }
-  const trig = lifeFilterRow && lifeFilterRow.querySelector('#wgt-trigger');
-  if (!trig) return;
-  const r = trig.getBoundingClientRect();
-  const vw = document.documentElement.clientWidth;
-  const vh = window.innerHeight;
-  const w = weightsPop.offsetWidth || 396;
-  const h = weightsPop.offsetHeight;
-  const left = Math.max(12, Math.min(vw - w - 12, r.right - w));
-  const top = Math.max(12, Math.min(vh - h - 12, r.bottom + 8));
-  weightsPop.style.left = left + 'px';
-  weightsPop.style.top = top + 'px';
-}
-
 function openWeights() {
   if (!weightsPop || weightsOpen) return;
   weightsOpen = true;
@@ -896,6 +878,7 @@ function openWeights() {
   clearTimeout(weightsHeavyTimer);
   const mobile = isWeightsMobile();
   weightsPop.setAttribute('aria-modal', String(mobile));
+  document.body.classList.add('weights-open');
   renderWeightsPanel();
   weightsPop.hidden = false;
   if (weightsBackdrop) weightsBackdrop.hidden = !mobile;
@@ -917,7 +900,6 @@ function openWeights() {
     document.body.classList.add('weights-lock');
     if (weightsBackdrop) weightsBackdrop.classList.add('is-open');
   }
-  positionWeightsPanel();
   updateWeightsTrigger();
   weightsPop.focus({ preventScroll: true });
   if (mobile) requestAnimationFrame(() => { if (weightsOpen) weightsPop.classList.add('is-open'); });
@@ -930,6 +912,7 @@ function closeWeights() {
   weightsPop.classList.remove('is-open');
   if (weightsBackdrop) weightsBackdrop.classList.remove('is-open');
   document.body.classList.remove('weights-lock');
+  document.body.classList.remove('weights-open');
   updateWeightsTrigger();
   clearTimeout(weightsHideTimer);
   weightsHideTimer = setTimeout(() => {
@@ -1020,7 +1003,7 @@ if (weightsBackdrop) weightsBackdrop.addEventListener('click', closeWeights);
 document.addEventListener('click', e => {
   if (!weightsOpen || isWeightsMobile()) return;
   if (!e.target.isConnected) return;
-  if (e.target.closest('#wgt-pop') || e.target.closest('#wgt-trigger')) return;
+  if (e.target.closest('#wgt-pop') || e.target.closest('#wgt-trigger') || e.target.closest('.map-side')) return;
   closeWeights();
 });
 
@@ -1051,7 +1034,6 @@ window.addEventListener('resize', () => {
     if (weightsBackdrop) { weightsBackdrop.classList.remove('is-open'); weightsBackdrop.hidden = true; }
     document.body.classList.remove('weights-lock');
   }
-  positionWeightsPanel();
 });
 
 const currentLayer = () => LAYERS[layerKey];
@@ -1107,7 +1089,7 @@ function drawLegend() {
         ${['green', 'amber', 'red'].map(k => `<span><i style="background:${LIFE[k].color}"></i>${LIFE[k].short} · ${c[k]}</span>`).join('')}
         ${c.na ? `<span><i style="background:#d8d0c2"></i>нет данных · ${c.na}</span>` : ''}
       </span>
-      <span style="display:block;margin-top:4px;color:var(--muted)">Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений. Пунктирная граница — цвет на границе: меняется при сдвиге весов на ±5 п.п.</span>`;
+      <span style="display:block;margin-top:4px;color:var(--muted)">Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — отдельный слой и строка в карточке, в балл не входит. Пунктирная граница — цвет на границе: меняется при сдвиге весов на ±5 п.п.</span>`;
     return;
   }
   if (l.kind === 'flood') {
@@ -1618,7 +1600,7 @@ function renderDefaultPanel() {
     lifeSummary = `<div class="life-summary">
         ${['green', 'amber', 'red'].map(k => `<div class="life-summary-item life-${k}"><i></i><span>${LIFE[k].short}</span><b>${c[k]}</b></div>`).join('')}
       </div>
-      <p class="metric-note">${lifeCustom ? 'Набор «Свой»' : `Профиль «${esc(lifeProfileLabel())}»`}. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений. <a href="#life-method">Как считается</a> · <a href="#life-why">Почему такие цвета</a>.</p>`;
+      <p class="metric-note">${lifeCustom ? 'Набор «Свой»' : `Профиль «${esc(lifeProfileLabel())}»`}. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений; в балл не входит. <a href="#life-method">Как считается</a> · <a href="#life-why">Почему такие цвета</a>.</p>`;
   }
   panel.innerHTML = `
     <div class="panel-empty">
@@ -1690,15 +1672,15 @@ function renderPanel() {
       ${metric('Итоговый балл', b.life_score != null ? n2(b.life_score) + '/10' : '—', '2024–2026', '#life-method', 'is-total')}
       ${b.life_rank != null ? metric('Место в рейтинге', `${b.life_rank} из 83`, lifeCustom ? 'свой набор' : `профиль «${lifeProfileLabel()}»`, '#life-method') : ''}
       ${b.life_parts ? barList([
-        ['Безопасность (опрос, округ)', b.life_parts.safe * 10, '#2f7d4f', n1(b.life_parts.safe)],
         ['Доход, занятость, уязвимость', b.life_parts.socio * 10, '#7fa7a3', n1(b.life_parts.socio)],
         ['Сервисы (транспорт и услуги)', b.life_parts.serv * 10, '#7b6a9a', n1(b.life_parts.serv)],
         ['Зелень (парки)', b.life_parts.green * 10, '#6f8f3f', n1(b.life_parts.green)],
         ['Тишина', b.life_parts.quiet * 10, '#8a8f96', n1(b.life_parts.quiet)],
+        ['Безопасность (опрос, округ) — вне балла', b.life_parts.safe * 10, '#2f7d4f', n1(b.life_parts.safe)],
         ['Цена аренды — не влияет на цвет', b.life_parts.rent * 10, '#b9ae9d', n1(b.life_parts.rent)]
       ]) : '<p class="metric-note">Для этого баррио нет полного набора данных для расчёта.</p>'}
       ${b.life_quiet_parts ? `<p class="metric-note">Тишина: шум у жилья ${n1(b.life_quiet_parts.noise)}/10 + мало баров ${n1(b.life_quiet_parts.bars)}/10, поровну.</p>` : ''}
-      <p class="metric-note">${lifeCustom ? 'Набор «Свой»' : `Профиль «${esc(lifeProfileLabel())}»`}: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; у 13 баррио без индекса уязвимости socio — среднее трёх показателей. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений; цена аренды в балл не входит и на цвет не влияет.${b.life_penalty ? ' −2 балла: почти нет повседневных сервисов (сервисы < 2/10, зелень не учитывается).' : ''}${b.life_gate ? ' Высокая соц.-экон. уязвимость по данным мэрии (2021): не может быть в верхней трети.' : ''}${b.life_green_gate ? ` Зелень ниже ${LIFE_GREEN_GATE}/10 (процентиль): не может быть в верхней трети.` : ''}${b._lifeUnstable ? ' Цвет на границе: при сдвиге весов на ±5 п.п. меняется.' : ''} <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
+      <p class="metric-note">${lifeCustom ? 'Набор «Свой»' : `Профиль «${esc(lifeProfileLabel())}»`}: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; у 13 баррио без индекса уязвимости socio — среднее трёх показателей. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений; она показана в карточке и отдельным слоем, но в балл и цвет не входит. Цена аренды в балл не входит и на цвет не влияет.${b.life_penalty ? ' −2 балла: почти нет повседневных сервисов (сервисы < 2/10, зелень не учитывается).' : ''}${b.life_gate ? ' Высокая соц.-экон. уязвимость по данным мэрии (2021): не может быть в верхней трети.' : ''}${b.life_green_gate ? ` Зелень ниже ${LIFE_GREEN_GATE}/10 (процентиль): не может быть в верхней трети.` : ''}${b._lifeUnstable ? ' Цвет на границе: при сдвиге весов на ±5 п.п. меняется.' : ''} <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
     </div>
 
     <div class="panel-section">

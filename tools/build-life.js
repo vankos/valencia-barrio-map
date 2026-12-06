@@ -2,7 +2,7 @@
 'use strict';
 
 /*
- * Пересборка индекса «Для жизни» v6 из data.js и снапшотов data-src/*.
+ * Пересборка индекса «Для жизни» v7 из data.js и снапшотов data-src/*.
  * Без зависимостей; идемпотентен: повторный запуск не меняет файл.
  *
  * Что делает:
@@ -11,7 +11,8 @@
  *   3. считает life_parts {safe, socio, serv, green, quiet, rent} — процентили 0–10;
  *      serv = транспорт + услуги Barriómetro (без зелени), green = зелень Barriómetro;
  *      quiet = поровну «мало баров на км²» и «тихо у жилья» (шум END у фасадов);
- *   4. балл v6 = 0,25·safe + 0,30·socio + 0,15·serv + 0,20·green + 0,10·quiet − штраф; rent в балл НЕ входит;
+ *   4. балл = 0,40·socio + 0,20·serv + 0,27·green + 0,13·quiet − штраф;
+ *      безопасность остаётся отдельным полем/слоем и в балл НЕ входит; rent в балл НЕ входит;
  *   5. ставит life_cat/life_rank/life_score по профилю «Баланс», gate (уязвимость и зелень) и устойчивость;
  *   6. обновляет city.* (веса, профили, счётчики, мета источников и шума) и пишет data.js одной строкой.
  */
@@ -121,8 +122,8 @@ for (const b of life) {
 }
 
 /* --- 3. баллы, места, цвета --- */
-const WEIGHTS = { safe: 0.25, socio: 0.30, serv: 0.15, green: 0.20, quiet: 0.10 };
-const PARTS = ['safe', 'socio', 'serv', 'green', 'quiet'];
+const WEIGHTS = { socio: 0.40, serv: 0.20, green: 0.27, quiet: 0.13 };
+const PARTS = ['socio', 'serv', 'green', 'quiet'];
 const PENALTY = 2;
 const penaltyOf = b => (b.life_parts.serv < 2 ? PENALTY : 0);
 const scoreOf = (b, w) => PARTS.reduce((s, k) => s + w[k] * b.life_parts[k], 0) - penaltyOf(b);
@@ -200,7 +201,7 @@ for (const b of barrios) counts[b.life_cat] = (counts[b.life_cat] || 0) + 1;
 D.city.lifeWeights = { ...WEIGHTS };
 D.city.lifeProfiles = {
   balanced: { label: 'Баланс', weights: { ...WEIGHTS } },
-  services: { label: 'Сервисы', weights: { safe: 0.25, socio: 0.25, serv: 0.30, green: 0.10, quiet: 0.10 } },
+  services: { label: 'Сервисы', weights: { socio: 0.34, serv: 0.40, green: 0.13, quiet: 0.13 } },
   budget: { label: 'Бюджет', weights: { ...WEIGHTS }, rentOrder: true }
 };
 D.city.lifeCounts = counts;

@@ -108,6 +108,20 @@ code{font-family:var(--font-mono);font-size:.86em;background:rgba(28,36,48,.06);
 }
 .section-head h2{font-family:var(--font-serif);font-weight:400;font-size:clamp(32px,4.2vw,50px);line-height:1;letter-spacing:-.03em}
 .section-lede{font-size:14.5px;color:var(--muted);line-height:1.6;max-width:52ch}
+#map .section-head{grid-template-columns:minmax(0,1fr);gap:0;margin-bottom:14px}
+.map-help{
+  margin:0 0 20px;border:1px solid var(--line);border-radius:12px;
+  background:var(--card-2);overflow:hidden
+}
+.map-help summary{
+  list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;
+  padding:10px 14px;font-size:12.5px;font-weight:600;color:var(--ink-2)
+}
+.map-help summary::-webkit-details-marker{display:none}
+.map-help summary::before{content:'+';font-size:14px;color:var(--accent);line-height:1;width:10px;text-align:center}
+.map-help[open] summary::before{content:'−'}
+.map-help summary:hover{color:var(--accent-2)}
+.map-help p{padding:0 16px 14px;margin:0;font-size:13.5px;color:var(--muted);line-height:1.65;max-width:none}
 h3{font-size:15px;letter-spacing:.01em}
 
 /* ---------------- map shell ---------------- */
@@ -153,6 +167,8 @@ h3{font-size:15px;letter-spacing:.01em}
 .year-note{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .map-body{display:grid;grid-template-columns:minmax(0,1fr) 392px}
+.map-side{display:flex;flex-direction:column;min-height:0;height:clamp(540px,74vh,860px);background:var(--card);overflow:hidden}
+body.weights-open .panel{display:none}
 .map-canvas{position:relative;background:
   radial-gradient(circle at 50% 30%,#fdfaf3 0%,#f7f2e7 55%,#f2ecdf 100%);
   height:clamp(540px,74vh,860px);overflow:hidden;border-right:1px solid var(--line-2)}
@@ -192,10 +208,9 @@ svg.has-basemap .park-path{fill-opacity:.76}
 .zoom-controls button{width:32px;height:32px;border:1px solid var(--line);background:rgba(255,253,247,.94);border-radius:8px;font-size:16px;line-height:1;display:grid;place-items:center;color:var(--ink-2);backdrop-filter:blur(4px)}
 .zoom-controls button:hover{border-color:var(--ink-2);color:var(--ink)}
 .map-legend{
-  position:absolute;left:14px;bottom:14px;z-index:10;max-width:min(330px,calc(100% - 28px));
-  background:rgba(255,253,247,.95);border:1px solid var(--line);border-radius:11px;
-  padding:9px 11px;font-size:11.5px;color:var(--muted);backdrop-filter:blur(6px);
-  box-shadow:0 10px 26px -18px rgba(28,36,48,.5)
+  position:static;flex:none;z-index:auto;max-width:none;
+  background:var(--card-2);border:0;border-bottom:1px solid var(--line-2);border-radius:0;
+  padding:10px 16px;font-size:11.5px;color:var(--muted);backdrop-filter:none;box-shadow:none
 }
 .map-legend .lg-title{display:block;color:var(--ink-2);font-weight:600;margin-bottom:5px;font-size:11.5px}
 .map-legend .lg-title a{color:var(--muted-2);text-decoration:none;font-weight:400}
@@ -217,7 +232,7 @@ svg.has-basemap .park-path{fill-opacity:.76}
 
 /* ---------------- panel ---------------- */
 .panel{
-  height:clamp(540px,74vh,860px);overflow-y:auto;background:var(--card);
+  height:auto;flex:1 1 auto;min-height:0;overflow-y:auto;background:var(--card);
   padding:0 0 24px;scrollbar-width:thin;scrollbar-color:#cfc5b3 transparent
 }
 .panel::-webkit-scrollbar{width:8px}
@@ -326,10 +341,9 @@ svg.has-basemap .park-path{fill-opacity:.76}
 .wgt-trigger.is-custom b{color:var(--accent-2)}
 
 .wgt-pop{
-  position:fixed;z-index:120;width:396px;max-width:calc(100vw - 24px);
-  background:var(--card);border:1px solid var(--line);border-radius:14px;
-  box-shadow:0 26px 70px -22px rgba(28,36,48,.55);overflow:hidden;
-  color:var(--ink);
+  width:100%;max-width:none;background:var(--card);border:0;border-radius:0;
+  box-shadow:none;overflow:hidden;color:var(--ink);
+  display:flex;flex-direction:column;flex:1 1 auto;min-height:0;
 }
 .wgt-pop[hidden],.wgt-backdrop[hidden]{display:none}
 .wgt-pop:focus{outline:none}
@@ -342,7 +356,7 @@ svg.has-basemap .park-path{fill-opacity:.76}
 .wgt-prof button{border:1px solid var(--line);background:var(--card-2);border-radius:999px;padding:4px 9px;font-size:11px;color:var(--muted)}
 .wgt-prof button.is-on{background:var(--ink);border-color:var(--ink);color:#fff8ec;font-weight:600}
 .wgt-prof button:hover{border-color:var(--ink-2)}
-.wgt-rows{padding:2px 14px 0}
+.wgt-rows{padding:2px 14px 0;overflow-y:auto;min-height:0;flex:1 1 auto}
 .wgt-row{padding:5px 0;border-top:1px solid var(--line-2)}
 .wgt-row:first-child{border-top:0}
 .wgt-row-top{display:flex;align-items:baseline;gap:8px}
@@ -368,13 +382,15 @@ svg.has-basemap .park-path{fill-opacity:.76}
 .wgt-foot .ok{background:var(--ink);color:#fff8ec;border:1px solid var(--ink);border-radius:9px;padding:7px 13px;font-size:12px;font-weight:600}
 .wgt-foot .ok:hover{background:var(--ink-2)}
 .wgt-note{padding:0 14px 8px;font-size:10px;color:var(--muted-2);line-height:1.45}
-.wgt-live{display:none}
+.wgt-live{display:block;margin-top:5px;font-size:11px;color:var(--muted)}
+.wgt-live:empty{display:none}
+.wgt-live b{color:var(--accent-2);font-variant-numeric:tabular-nums}
 .wgt-backdrop{position:fixed;inset:0;z-index:110;background:rgba(20,24,30,.34);opacity:0;pointer-events:none;transition:opacity .22s}
 .wgt-backdrop.is-open{opacity:1;pointer-events:auto}
 
 @media (max-width:900px){
   .wgt-pop{
-    left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;
+    position:fixed;z-index:120;left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;
     border-radius:18px 18px 0 0;max-height:86vh;display:flex;flex-direction:column;
     transform:translateY(102%);transition:transform .24s ease;
   }
@@ -613,6 +629,7 @@ svg.has-basemap .park-path{fill-opacity:.76}
   .stat-card{min-height:118px}
   .stat-card.is-dark{grid-column:1/-1}
   .map-body{display:block}
+  .map-side{display:block;height:auto;overflow:visible}
   .map-canvas{height:min(70vh,620px);border-right:0;border-bottom:1px solid var(--line-2)}
   .panel{
     position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;max-height:88vh;z-index:80;
@@ -652,7 +669,7 @@ svg.has-basemap .park-path{fill-opacity:.76}
   .lf-note{flex-basis:100%;margin-left:0}
   .life-banner{margin:12px 16px 0}
   .web-plusminus{grid-template-columns:1fr}
-  .map-legend{max-width:calc(100% - 70px);font-size:10.5px;padding:7px 9px}
+  .map-legend{max-width:none;font-size:10.5px;padding:8px 12px}
   .map-legend .lg-scale i{width:20px}
   .map-credit{left:8px;right:auto;top:8px;bottom:auto;font-size:8px;max-width:calc(100% - 60px);line-height:1.3}
   .crime-section{padding:22px 16px}
