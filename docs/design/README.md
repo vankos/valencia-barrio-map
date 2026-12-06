@@ -57,7 +57,7 @@ start docs/design/valencia-weights.html
 | `weights-390.png` | верх 390: фильтр и карта |
 | `weights-390-open.png` | нижний лист весов, карта видна сверху |
 | `weights-390-custom.png` | custom на 390 без листа |
-| `weights-390-rail.png` | легенда под картой |
+| `weights-390-rail.png` | легенда под картой (detail 390×430) |
 | `weights-390-card.png` | карточка баррио нижним листом |
 | `weights-390-card-safety.png` | safety-строка и note в карточке |
 | `weights-390-help-open.png` | инструкция на 390 |
