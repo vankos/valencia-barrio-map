@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Веса life-рейтинга — прототип</title>
+<link rel="stylesheet" href="../../styles.css" />
+<style>
+/* ============================================================
+   Прототип: веса критериев life-рейтинга.
+   Использует токены и базовые классы приложения (styles.css),
+   реальные данные (data.js, parks.js) и те же формулы, что app.js.
+   ============================================================ */
+.mock-note{
+  margin:14px 2px 0;font-size:11px;color:var(--muted-2);line-height:1.5;
+}
+.mock-note b{color:var(--muted)}
+.mock-tail{height:60vh}
+
+/* trigger in the life filter row */
+.wgt-trigger{
+  border:1px solid var(--line);background:var(--card);border-radius:999px;
+  padding:6px 10px;font-size:12px;color:var(--ink-2);line-height:1;
+  display:inline-flex;align-items:center;gap:7px;min-height:31px;
+}
+.wgt-trigger:hover{border-color:var(--ink-2)}
+.wgt-trigger.is-custom{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2);font-weight:600}
+.wgt-trigger .wgt-ico{width:13px;height:13px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7}
+.wgt-stack-mini{display:inline-flex;width:46px;height:8px;border-radius:3px;overflow:hidden;background:var(--bg-2);flex:none}
+.wgt-stack-mini i{display:block;height:100%}
+.wgt-trigger b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);font-size:11px}
+.wgt-trigger.is-custom b{color:var(--accent-2)}
+
+/* popover / sheet */
+.wgt-pop{
+  position:fixed;z-index:120;width:396px;max-width:calc(100vw - 24px);
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 26px 70px -22px rgba(28,36,48,.55);overflow:hidden;
+  color:var(--ink);
+}
+.wgt-pop[hidden],.wgt-backdrop[hidden]{display:none}
+.wgt-head{display:flex;align-items:flex-start;gap:10px;padding:11px 14px 7px;border-bottom:1px solid var(--line-2)}
+.wgt-head h2{font-family:var(--font-serif);font-weight:400;font-size:22px;line-height:1.05;letter-spacing:-.02em}
+.wgt-head .sub{font-size:10.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+.wgt-close{margin-left:auto;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--card-2);display:grid;place-items:center;font-size:15px;line-height:1;color:var(--ink-2);flex:none}
+.wgt-close:hover{border-color:var(--ink-2);color:var(--ink)}
+.wgt-prof{display:flex;flex-wrap:wrap;gap:5px;padding:7px 14px 0}
+.wgt-prof button{border:1px solid var(--line);background:var(--card-2);border-radius:999px;padding:4px 9px;font-size:11px;color:var(--muted)}
+.wgt-prof button.is-on{background:var(--ink);border-color:var(--ink);color:#fff8ec;font-weight:600}
+.wgt-prof button:hover{border-color:var(--ink-2)}
+.wgt-rows{padding:2px 14px 0}
+.wgt-row{padding:5px 0 5px;border-top:1px solid var(--line-2)}
+.wgt-row:first-child{border-top:0}
+.wgt-row-top{display:flex;align-items:baseline;gap:8px}
+.wgt-row-name{font-size:12.5px;color:var(--ink-2);font-weight:600;display:flex;align-items:center;gap:6px}
+.wgt-row-name i{width:7px;height:7px;border-radius:50%;flex:none}
+.wgt-row-hint{font-size:9.5px;color:var(--muted-2);margin-top:0}
+.wgt-row-val{margin-left:auto;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);min-width:34px;text-align:right}
+.wgt-row input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;margin:1px 0 0;background:transparent;cursor:pointer}
+.wgt-row input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--accent) 0 var(--v,0%),var(--bg-2) var(--v,0%) 100%);border:1px solid var(--line-2)}
+.wgt-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-6px;border-radius:50%;background:var(--card);border:3px solid var(--accent);box-shadow:0 1px 2px rgba(28,36,48,.18)}
+.wgt-row input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:var(--bg-2)}
+.wgt-row input[type=range]::-moz-range-progress{height:5px;border-radius:3px;background:var(--accent)}
+.wgt-row input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wgt-pop:focus{outline:none}
+.wgt-total{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;padding:7px 14px 8px;border-top:1px solid var(--line-2)}
+.wgt-total span{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.wgt-total .stack{display:flex;height:7px;border-radius:4px;overflow:hidden;background:var(--bg-2)}
+.wgt-total .stack i{display:block;height:100%}
+.wgt-total b{font-size:11.5px;font-variant-numeric:tabular-nums}
+.wgt-foot{display:flex;align-items:center;gap:8px;padding:8px 14px 10px;border-top:1px solid var(--line-2);background:var(--card-2)}
+.wgt-foot .reset{border:0;background:none;padding:4px 0;font-size:11px;color:var(--accent-2);text-align:left}
+.wgt-foot .reset:hover{color:var(--accent)}
+.wgt-foot .grow{flex:1}
+.wgt-foot .ok{background:var(--ink);color:#fff8ec;border:1px solid var(--ink);border-radius:9px;padding:7px 13px;font-size:12px;font-weight:600}
+.wgt-foot .ok:hover{background:var(--ink-2)}
+.wgt-note{padding:0 14px 8px;font-size:10px;color:var(--muted-2);line-height:1.45}
+.wgt-live{display:none}
+.wgt-backdrop{position:fixed;inset:0;z-index:110;background:rgba(20,24,30,.34);opacity:0;pointer-events:none;transition:opacity .22s}
+.wgt-backdrop.is-open{opacity:1;pointer-events:auto}
+
+/* mockup chips/actions are inert but keep app look */
+.chip[aria-pressed="true"]{cursor:default}
+
+@media (max-width:900px){
+  .wgt-pop{
+    left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;
+    border-radius:18px 18px 0 0;max-height:86vh;display:flex;flex-direction:column;
+    transform:translateY(102%);transition:transform .24s ease;
+  }
+  .wgt-pop.is-open{transform:translateY(0)}
+  .wgt-pop[hidden]{display:none}
+  .wgt-rows{overflow-y:auto;max-height:none;flex:1 1 auto}
+  .wgt-head h2{font-size:23px}
+  body.wgt-lock{overflow:hidden}
+  .wgt-live{display:block;margin-top:5px;font-size:11px;color:var(--muted)}
+  .wgt-live b{color:var(--accent-2);font-variant-numeric:tabular-nums}
+  .wgt-row-hint{display:none}
+  .wgt-note{display:none}
+  .mock-note{display:none}
+}
+@media (max-width:600px){
+  .wgt-trigger{font-size:11.5px;padding:6px 9px}
+  .wgt-stack-mini{width:38px}
+  .wgt-total{padding:7px 15px 9px}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#map" aria-label="Валенсия · баррио">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="9" fill="#b8452a"/><path d="M9 24c3.6-7.2 7.2-10.8 16-12.2-2.2 7.8-7.4 12-16 12.2Z" fill="#fff8ec"/><circle cx="16.5" cy="17" r="2.2" fill="#b8452a"/></svg>
+      </span>
+      <span class="brand-text">Валенсия<b>·</b>баррио</span>
+    </a>
+    <nav class="top-nav" aria-label="Разделы">
+      <a href="#map">Карта</a>
+      <a href="#map">Для жизни</a>
+      <a href="#map">Преступность</a>
+      <a href="#map">Данные</a>
+      <a href="#map">Все баррио</a>
+      <a href="#map">Источники</a>
+    </nav>
+    <span class="checked-badge">Данные на 29.11.2026</span>
+  </div>
+</header>
+
+<main>
+  <section class="wrap section" id="map" style="margin-top:0;padding-top:30px;border-top:0">
+    <header class="section-head">
+      <div>
+        <div class="kicker">Интерактивная карта</div>
+        <h2>Выберите баррио</h2>
+      </div>
+      <p class="section-lede">19 округов, 87 баррио. Балл «Для жизни» собирается из пяти критериев; веса можно менять в процессе и карта пересчитывается сразу.</p>
+    </header>
+
+    <div class="map-shell">
+      <div class="map-toolbar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" placeholder="Найти баррио — например, Russafa" aria-label="Найти баррио" />
+        </div>
+        <div class="chips" role="group" aria-label="Что показать на карте">
+          <button class="chip" aria-pressed="false"><span class="dot"></span>План</button>
+          <button class="chip" aria-pressed="true"><span class="dot"></span>Для жизни</button>
+          <button class="chip" aria-pressed="false"><span class="dot"></span>Безопасность</button>
+          <button class="chip" aria-pressed="false"><span class="dot"></span>Зелень</button>
+          <button class="chip" aria-pressed="false"><span class="dot"></span>Затопление</button>
+          <button class="chip" aria-pressed="false"><span class="dot"></span>Шум</button>
+        </div>
+        <div class="map-actions">
+          <div class="seg" role="group" aria-label="Масштаб карты">
+            <button type="button" class="is-on">Центр</button>
+            <button type="button">Весь город</button>
+          </div>
+          <button type="button" class="ghost-btn" aria-pressed="true">Подписи</button>
+          <button type="button" class="ghost-btn" aria-pressed="true">Парки OSM</button>
+        </div>
+      </div>
+
+      <div class="life-filter" id="life-filter"></div>
+
+      <div class="map-body">
+        <div class="map-canvas">
+          <svg id="map-svg" role="img" aria-label="Карта баррио Валенсии"></svg>
+          <div class="map-legend" id="map-legend"></div>
+          <div class="zoom-controls">
+            <button type="button" aria-label="Приблизить">+</button>
+            <button type="button" aria-label="Отдалить">−</button>
+            <button type="button" aria-label="Сбросить масштаб">⌂</button>
+          </div>
+          <p class="map-credit">© OpenStreetMap contributors · прототип</p>
+        </div>
+        <aside class="panel" id="panel" aria-live="polite"></aside>
+      </div>
+    </div>
+
+    <p class="mock-note"><b>Прототип.</b> Данные и формулы — из <code>app.js</code>/<code>data.js</code>; веса, перераспределение и пересчёт карты работают по-настоящему. Поиск, слои и карточка-фото — упрощены для фокуса на весах.</p>
+  </section>
+  <div class="mock-tail" aria-hidden="true"></div>
+</main>
+
+<div class="wgt-backdrop" id="wgt-backdrop" hidden></div>
+<div class="wgt-pop" id="wgt-pop" role="dialog" aria-modal="false" aria-labelledby="wgt-title" tabindex="-1" hidden>
+  <div class="wgt-head">
+    <div>
+      <h2 id="wgt-title">Веса критериев</h2>
+      <div class="sub" id="wgt-sub">Сумма всегда 100%. Остальные веса перераспределяются пропорционально.</div>
+      <div class="wgt-live" id="wgt-live"></div>
+    </div>
+    <button type="button" class="wgt-close" id="wgt-close" aria-label="Закрыть">×</button>
+  </div>
+  <div class="wgt-prof" id="wgt-prof"></div>
+  <div class="wgt-rows" id="wgt-rows"></div>
+  <div class="wgt-total">
+    <span>Итого</span>
+    <div class="stack" id="wgt-stack"></div>
+    <b>100%</b>
+  </div>
+  <p class="wgt-note">Балл, цвет, место и списки пересчитываются сразу. Порог «сервисы &lt; 2», соц.-экон. и зелёный гейты и штраф −2 остаются.</p>
+  <div class="wgt-foot">
+    <button type="button" class="reset" id="wgt-reset">Сбросить к «Балансу»</button>
+    <span class="grow"></span>
+    <button type="button" class="ok" id="wgt-ok">Готово</button>
+  </div>
+</div>
+
+<script src="../../data.js"></script>
+<script src="../../parks.js"></script>
+<script>
+(() => {
+'use strict';
+
+const D = window.VALENCIA_DATA;
+const PARKS = window.VALENCIA_PARKS?.features || [];
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const NF0 = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+const NF1 = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const NF2 = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const n0 = (v) => (v == null || Number.isNaN(v)) ? '—' : NF0.format(v);
+const n1 = (v) => (v == null || Number.isNaN(v)) ? '—' : NF1.format(v);
+const n2 = (v) => (v == null || Number.isNaN(v)) ? '—' : NF2.format(v, 'ru-RU');
+const euro = (v) => (v == null || Number.isNaN(v)) ? '—' : n0(v) + ' €';
+
+/* ---------------- data ---------------- */
+const codeNum = (c) => { const [a, b] = String(c || '0.0').split('.').map(Number); return a * 100 + b; };
+const BARRIOS = D.barrios.map((f) => Object.assign({}, f.properties, { _geo: f.geometry }));
+BARRIOS.sort((a, b) => codeNum(a.code) - codeNum(b.code));
+const BY_ID = new Map(BARRIOS.map((b) => [b.id, b]));
+const DISTRICTS = D.districts.map((f) => Object.assign({}, f.properties, { _geo: f.geometry }));
+const DIST_BY_ID = new Map(DISTRICTS.map((d) => [d.id, d]));
+BARRIOS.forEach((b, i) => { b.num = i + 1; b.districtName = DIST_BY_ID.get(b.d)?.n || ''; });
+const CITY = D.city;
+
+const PARTS = ['safe', 'socio', 'serv', 'green', 'quiet'];
+const PART = {
+  safe:  { label: 'Безопасность', hint: 'опрос мэрии по округу', color: '#2f7d4f' },
+  socio: { label: 'Доход и занятость', hint: 'доход, занятость, уязвимость', color: '#7fa7a3' },
+  serv:  { label: 'Сервисы', hint: 'транспорт и повседневные услуги', color: '#7b6a9a' },
+  green: { label: 'Зелень', hint: 'парки, сады, газоны', color: '#6f8f3f' },
+  quiet: { label: 'Тишина', hint: 'шум у жилья и бары', color: '#8a8f96' },
+};
+const LIFE = {
+  green: { label: 'Верхняя треть', short: 'Верх', color: '#2f7d4f' },
+  amber: { label: 'Середина', short: 'Середина', color: '#c08a2e' },
+  red:   { label: 'Нижняя треть', short: 'Низ', color: '#b3452f' },
+  na:    { label: 'Нет данных', short: 'Нет данных', color: '#b9ae9d' },
+};
+const PROFILES = CITY.lifeProfiles;
+const PROF_ORDER = ['balanced', 'services', 'budget'];
+const PENALTY = CITY.lifePenaltyServ ?? 2;
+const GREEN_GATE = CITY.lifeGreenGate ?? 2;
+const INST = CITY.lifeInstability || { delta: 0.05, threshold: 0.25 };
+const BASE = PROFILES.balanced;
+
+let profileKey = 'balanced';
+let custom = false;
+let weights = { ...BASE.weights };
+let rentOrder = false;
+let selectedId = 'russafa';
+
+/* ---------------- projection ---------------- */
+const bb = { minLon: Infinity, maxLon: -Infinity, minLat: Infinity, maxLat: -Infinity };
+const visit = (coords, fn) => {
+  if (!Array.isArray(coords)) return;
+  if (typeof coords[0] === 'number') { fn(coords); return; }
+  coords.forEach((c) => visit(c, fn));
+};
+BARRIOS.map((b) => b._geo).concat(DISTRICTS.map((d) => d._geo)).forEach((g) => {
+  visit(g.coordinates, ([lon, lat]) => {
+    if (lon < bb.minLon) bb.minLon = lon;
+    if (lon > bb.maxLon) bb.maxLon = lon;
+    if (lat < bb.minLat) bb.minLat = lat;
+    if (lat > bb.maxLat) bb.maxLat = lat;
+  });
+});
+const cosLat = Math.cos(((bb.minLat + bb.maxLat) / 2) * Math.PI / 180);
+const PAD = 10;
+const MAP_H = 1000;
+const scale = (MAP_H - PAD * 2) / (bb.maxLat - bb.minLat);
+const MAP_W = (bb.maxLon - bb.minLon) * cosLat * scale + PAD * 2;
+const project = ([lon, lat]) => [PAD + (lon - bb.minLon) * cosLat * scale, PAD + (bb.maxLat - lat) * scale];
+const ringPath = (ring) => ring.length ? 'M' + ring.map(project).map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join('L') + 'Z' : '';
+const geomPath = (g) => !g ? '' : g.type === 'Polygon'
+  ? g.coordinates.map(ringPath).join('')
+  : g.type === 'MultiPolygon' ? g.coordinates.map((poly) => poly.map(ringPath).join('')).join('') : '';
+const bboxOf = (g) => {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  visit(g.coordinates, ([lon, lat]) => { const [x, y] = project([lon, lat]); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); });
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+};
+BARRIOS.forEach((b) => {
+  b._path = geomPath(b._geo);
+  b._bbox = bboxOf(b._geo);
+  const c = geomCentroid(b._geo);
+  b._c = project(c);
+});
+const CORE_EXCLUDE = new Set(['pobles-del-nord', 'pobles-de-l-oest', 'pobles-del-sud']);
+const core = (() => {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  BARRIOS.forEach((b) => {
+    if (CORE_EXCLUDE.has(b.d)) return;
+    x0 = Math.min(x0, b._bbox.x); y0 = Math.min(y0, b._bbox.y);
+    x1 = Math.max(x1, b._bbox.x + b._bbox.w); y1 = Math.max(y1, b._bbox.y + b._bbox.h);
+  });
+  const pad = 14;
+  return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
+})();
+
+/* ---------------- map ---------------- */
+const NS = 'http://www.w3.org/2000/svg';
+const svg = $('#map-svg');
+const mk = (tag, attrs = {}, parent = null) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const defs = mk('defs', {}, svg);
+const hatch = mk('pattern', { id: 'hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+mk('rect', { width: 6, height: 6, fill: '#e9e2d4' }, hatch);
+mk('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: '#c9bfae', 'stroke-width': 1.2 }, hatch);
+
+const gParks = mk('g', {}, svg);
+const gBarrios = mk('g', {}, svg);
+const gDistricts = mk('g', {}, svg);
+const gLabels = mk('g', {}, svg);
+const PARK_FILL = { park: '#8fce5a', garden: '#9ed46a', grass: '#b4dc7a', meadow: '#c2dc8b', forest: '#6fa84f', wood: '#649c47', scrub: '#8fbc63', other: '#8cbf62' };
+PARKS.forEach((f) => {
+  const d = geomPath(f.geometry);
+  if (d) mk('path', { class: 'park-path', d, 'fill-rule': 'evenodd', fill: PARK_FILL[(f.properties && f.properties.kind) || 'other'] }, gParks);
+});
+BARRIOS.forEach((b) => {
+  b._el = mk('path', { class: 'barrio-path', d: b._path, 'fill-rule': 'evenodd', fill: '#f1e4cf' }, gBarrios);
+  const fs = 5.4;
+  b._label = mk('text', { class: 'map-label num', x: b._c[0], y: b._c[1], 'font-size': fs }, gLabels);
+  b._label.textContent = b.num;
+  b._el.addEventListener('click', () => { selectedId = b.id; render(); });
+});
+DISTRICTS.forEach((d) => {
+  const p = geomPath(d._geo);
+  if (p) mk('path', { class: 'district-line', d: p }, gDistricts);
+});
+svg.setAttribute('viewBox', `${core.x} ${core.y} ${core.w} ${core.h}`);
+svg.setAttribute('data-layer', 'life');
+$('#map-svg .barrio-path[data-id="russafa"]');
+
+/* ---------------- life ---------------- */
+const penaltyOf = (b) => (b.life_parts && b.life_parts.serv < 2 ? PENALTY : 0);
+const scoreOf = (b, w) => PARTS.reduce((s, k) => s + w[k] * b.life_parts[k], 0) - penaltyOf(b);
+const codeCmp = (a, b) => (String(a.code) < String(b.code) ? -1 : String(a.code) > String(b.code) ? 1 : 0);
+const orderOf = (list, w) => [...list].sort((a, b) => scoreOf(b, w) - scoreOf(a, w) || codeCmp(a, b));
+
+function categories(order) {
+  const cats = new Map(); const rest = []; let green = 0;
+  for (const b of order) {
+    if (green < 28 && !b.life_gate && !b.life_green_gate) { cats.set(b.id, 'green'); green++; }
+    else rest.push(b);
+  }
+  rest.forEach((b, i) => cats.set(b.id, i < 28 ? 'amber' : 'red'));
+  return cats;
+}
+function rentOrderOf(order, cats, w) {
+  const rank = { green: 0, amber: 1, red: 2 };
+  return [...order].sort((a, b) => rank[cats.get(a.id)] - rank[cats.get(b.id)] || b.life_parts.rent - a.life_parts.rent || scoreOf(b, w) - scoreOf(a, w) || codeCmp(a, b));
+}
+function variants(w) {
+  const out = [];
+  for (const k of PARTS) for (const d of [INST.delta, -INST.delta]) {
+    const v = {}; PARTS.forEach((kk) => { v[kk] = Math.max(0, w[kk] + (kk === k ? d : 0)); });
+    const total = PARTS.reduce((s, kk) => s + v[kk], 0);
+    PARTS.forEach((kk) => { v[kk] /= total; });
+    out.push(v);
+  }
+  return out;
+}
+function compute() {
+  const list = BARRIOS.filter((b) => b.life_parts);
+  const scoreOrder = orderOf(list, weights);
+  const cats = categories(scoreOrder);
+  const ranks = rentOrder ? rentOrderOf(scoreOrder, cats, weights) : scoreOrder;
+  ranks.forEach((b, i) => {
+    b.life_rank = i + 1;
+    b.life_score = Math.round((scoreOf(b, weights) + Number.EPSILON) * 100) / 100;
+    b.life_cat = cats.get(b.id);
+    b.life_penalty = penaltyOf(b);
+  });
+  const vars = variants(weights);
+  const flips = new Map(list.map((b) => [b.id, 0]));
+  for (const w of vars) {
+    const vc = categories(orderOf(list, w));
+    for (const b of list) if (vc.get(b.id) !== cats.get(b.id)) flips.set(b.id, flips.get(b.id) + 1);
+  }
+  list.forEach((b) => {
+    b._flip = Math.round((flips.get(b.id) / vars.length + Number.EPSILON) * 1000) / 1000;
+    b._unstable = b._flip >= INST.threshold;
+  });
+  BARRIOS.filter((b) => !b.life_parts).forEach((b) => { b.life_score = null; b.life_rank = null; b.life_cat = 'na'; b._unstable = false; });
+  return list;
+}
+
+/* integer weights, sum 100, moved keeps target exactly */
+function normalise(raw) {
+  const floors = PARTS.map((k) => Math.floor(raw[k] + 1e-9));
+  const order = PARTS.map((k, i) => ({ k, i, frac: raw[k] - floors[i] })).sort((a, b) => b.frac - a.frac || a.i - b.i);
+  let rest = 100 - floors.reduce((s, v) => s + v, 0);
+  for (let i = 0; i < rest; i++) floors[order[i % PARTS.length].i]++;
+  const out = {};
+  PARTS.forEach((k, i) => { out[k] = floors[i] / 100; });
+  return out;
+}
+function redistribute(current, moved, target) {
+  const t = Math.max(0, Math.min(100, Math.round(Number(target) || 0)));
+  const cur = {}; PARTS.forEach((k) => { cur[k] = current[k] * 100; });
+  const others = PARTS.filter((k) => k !== moved);
+  const rest = 100 - t;
+  const sum = others.reduce((s, k) => s + cur[k], 0);
+  const raw = { [moved]: t };
+  if (sum <= 0) others.forEach((k) => { raw[k] = rest / others.length; });
+  else others.forEach((k) => { raw[k] = cur[k] / sum * rest; });
+  return normalise(raw);
+}
+const pctWeights = (w) => PARTS.map((k) => w[k] * 100);
+const label = () => custom ? 'Свой' : (PROFILES[profileKey]?.label || 'Баланс');
+const weightsLine = () => {
+  const w = pctWeights(weights).map((v) => Math.round(v));
+  const base = `безопасность ${w[0]} %, доход и занятость ${w[1]} %, сервисы ${w[2]} %, зелень ${w[3]} %, тишина ${w[4]} %`;
+  return custom ? `свой набор (${base})${rentOrder ? '; порядок по цене' : ''}` : (rentOrder ? `веса как в «Балансе» (${base}); внутри цвета — дешевле выше` : base);
+};
+
+/* ---------------- filter ---------------- */
+const filterRow = $('#life-filter');
+const counts = () => { const c = { green: 0, amber: 0, red: 0, na: 0 }; BARRIOS.forEach((b) => { c[b.life_cat] = (c[b.life_cat] || 0) + 1; }); return c; };
+function updateCounts() {
+  const c = counts();
+  const set = (sel, v) => { const el = filterRow.querySelector(sel); if (el) el.textContent = v; };
+  set('.lf-all b', c.green + c.amber + c.red + c.na);
+  ['green', 'amber', 'red'].forEach((k) => set('.lf-' + k + ' b', c[k]));
+}
+const miniStack = (w) => `<span class="wgt-stack-mini" aria-hidden="true">${PARTS.map((k) => `<i style="width:${(w[k] * 100).toFixed(2)}%;background:${PART[k].color}"></i>`).join('')}</span>`;
+function renderFilter() {
+  const c = counts();
+  const prof = custom ? `<button type="button" data-profile="custom" class="is-on" aria-pressed="true">Свой</button>` : '';
+  filterRow.innerHTML = `
+    <span class="lf-label">Фильтр</span>
+    <button type="button" class="lf-pill lf-all is-on" aria-pressed="true">Все <b>${c.green + c.amber + c.red + c.na}</b></button>
+    ${['green', 'amber', 'red'].map((k) => `<button type="button" class="lf-pill lf-${k}"><i></i>${LIFE[k].short} <b>${c[k]}</b></button>`).join('')}
+    <span class="lf-label">Профиль</span>
+    <div class="seg" role="group" aria-label="Профиль оценки">
+      ${PROF_ORDER.map((k) => `<button type="button" data-profile="${k}" class="${!custom && k === profileKey ? 'is-on' : ''}" aria-pressed="${!custom && k === profileKey}">${esc(PROFILES[k].label)}</button>`).join('')}
+      ${prof}
+    </div>
+    <button type="button" class="wgt-trigger ${custom ? 'is-custom' : ''}" id="wgt-trigger" aria-haspopup="dialog" aria-expanded="false">
+      <svg class="wgt-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/><circle cx="6" cy="4" r="1.6" fill="var(--card)"/><circle cx="10" cy="8" r="1.6" fill="var(--card)"/><circle cx="7" cy="12" r="1.6" fill="var(--card)"/></svg>
+      ${custom ? 'Свой' : 'Веса'} ${miniStack(weights)} <b>100%</b>
+    </button>
+    <span class="lf-note">${c.na} баррио без полных данных · <a href="#map">как считается</a> · <a href="#map">почему</a></span>`;
+}
+
+filterRow.addEventListener('click', (e) => {
+  if (e.target.closest('#wgt-trigger')) { e.stopPropagation(); openPopover(); return; }
+  const prof = e.target.closest('[data-profile]');
+  if (!prof) return;
+  if (prof.dataset.profile === 'custom') openPopover();
+  else setProfile(prof.dataset.profile);
+});
+
+/* ---------------- legend ---------------- */
+function renderLegend() {
+  const c = counts();
+  $('#map-legend').innerHTML = `<span class="lg-title">Для жизни · ${esc(label())} · ${c.green + c.amber + c.red + c.na} баррио <a href="#map">методика</a></span>
+    <span class="lg-life">
+      ${['green', 'amber', 'red'].map((k) => `<span><i style="background:${LIFE[k].color}"></i>${LIFE[k].short} · ${c[k]}</span>`).join('')}
+      ${c.na ? `<span><i style="background:#d8d0c2"></i>нет данных · ${c.na}</span>` : ''}
+    </span>
+    <span style="display:block;margin-top:4px;color:var(--muted)">Цвет — место в рейтинге (терцили), не абсолютная оценка. Пунктирная граница — цвет на границе: меняется при сдвиге весов на ±5 п.п.</span>`;
+}
+
+/* ---------------- map paints ---------------- */
+function paintMap() {
+  BARRIOS.forEach((b) => {
+    b._el.setAttribute('fill', b.life_cat === 'na' ? 'url(#hatch)' : LIFE[b.life_cat].color);
+    b._el.classList.toggle('is-unstable', !!b._unstable);
+    b._el.classList.toggle('is-selected', b.id === selectedId);
+  });
+}
+
+/* ---------------- panel ---------------- */
+const metric = (lab, val, year, cls = '') => `<div class="metric ${cls}">
+  <span class="metric-label">${lab}${year ? `<span class="year">${year}</span>` : ''}</span>
+  <span class="metric-value">${val}</span><span></span></div>`;
+const barList = (items) => `<div class="bar-list">${items.map(([name, val, color, lab]) => `
+  <div class="bar-item"><span>${esc(name)}</span><span class="track"><i style="width:${Math.max(1, Math.min(100, val))}%;background:${color}"></i></span><b>${lab ?? n1(val)}</b></div>`).join('')}</div>`;
+const rankList = (title, list) => `<div class="panel-rank"><h3>${title}</h3>${list.map((b, i) => `<div class="rank-row"><span class="rk">${i + 1}</span><button type="button" data-jump="${b.id}">${esc(b.n)}</button><span class="rv">${n2(b.life_score)}/10</span></div>`).join('')}</div>`;
+
+function renderPanel() {
+  const b = BY_ID.get(selectedId) || BY_ID.get('russafa');
+  const list = BARRIOS.filter((x) => x.life_parts).sort((a, c) => a.life_rank - c.life_rank);
+  const top = list.slice(0, 5);
+  const bottom = list.slice(-5).reverse();
+  const photo = b.photo ? `<figure class="panel-photo"><img src="../../${b.photo}" alt="${esc(b.n)}"><figcaption>Wikimedia Commons</figcaption></figure>` : '';
+  const cat = LIFE[b.life_cat] || LIFE.na;
+  const banner = b.life_cat !== 'na' ? `<div class="life-banner life-${b.life_cat}">
+      <span class="lb-dot"></span>
+      <div class="lb-text"><span class="lb-kicker">Для жизни · ${esc(label())} · место ${b.life_rank} из 83</span><b>${cat.label}${b._unstable ? ' <span class="lb-flag">цвет на границе</span>' : ''}</b></div>
+      <span class="lb-score">${n2(b.life_score)}<small>/10</small></span>
+    </div>` : `<div class="life-banner life-na"><span class="lb-dot"></span><div class="lb-text"><span class="lb-kicker">Для жизни</span><b>Нет полного набора данных</b></div></div>`;
+  const parts = b.life_parts ? barList([
+    ['Безопасность', b.life_parts.safe * 10, PART.safe.color, n1(b.life_parts.safe)],
+    ['Доход и занятость', b.life_parts.socio * 10, PART.socio.color, n1(b.life_parts.socio)],
+    ['Сервисы', b.life_parts.serv * 10, PART.serv.color, n1(b.life_parts.serv)],
+    ['Зелень', b.life_parts.green * 10, PART.green.color, n1(b.life_parts.green)],
+    ['Тишина', b.life_parts.quiet * 10, PART.quiet.color, n1(b.life_parts.quiet)],
+    ['Цена аренды — не влияет', b.life_parts.rent * 10, '#b9ae9d', n1(b.life_parts.rent)],
+  ]) : '';
+  const note = `${custom ? 'Набор' : 'Профиль'} «${esc(label())}»: ${weightsLine()}. Компоненты — процентили 0–10 среди 83 баррио. Цвет — место в рейтинге (терцили), не абсолютная оценка.${b.life_penalty ? ' −2 балла: сервисы < 2/10.' : ''}${b.life_gate ? ' Соц.-экон. гейт: не может быть в верхней трети.' : ''}${b.life_green_gate ? ' Зелёный гейт: зелень < 2/10.' : ''}${b._unstable ? ' Цвет на границе: при ±5 п.п. меняется.' : ''}`;
+  $('#panel').innerHTML = `${photo}
+    <div class="panel-head">
+      <div class="panel-kicker">Баррио ${b.num} · ${esc(b.districtName)}</div>
+      <h2>${esc(b.n)}</h2>
+    </div>
+    <div class="panel-big">
+      <div><span>Население</span><b>${n0(b.pop2025_off)}</b><small>01.01.2025</small></div>
+      <div><span>Рынок, €/мес.</span><b>${n0(b.market_rent_2026)}</b><small>III кв. 2026</small></div>
+      <div><span>Доход</span><b>${euro(b.renta)}</b><small>2024</small></div>
+      <div><span>Безработные</span><b>${n0(b.unemp2026)}</b><small>сент. 2026</small></div>
+    </div>
+    ${banner}
+    <div class="panel-section">
+      <h3>Для жизни</h3>
+      ${metric('Итоговый балл', `${n2(b.life_score)}/10`, '2024–2026', 'is-total')}
+      ${metric('Место в рейтинге', `${b.life_rank} из 83`, custom ? 'свой набор' : `профиль «${esc(label())}»`)}
+      ${parts}
+      <p class="metric-note">${note}</p>
+    </div>
+    <div class="panel-section">
+      ${rankList('Выше всего в рейтинге', top)}
+      ${rankList('Ниже всего в рейтинге', bottom)}
+    </div>`;
+  $$('#panel [data-jump]').forEach((btn) => btn.addEventListener('click', () => { selectedId = btn.dataset.jump; render(); }));
+}
+
+/* ---------------- trigger update ---------------- */
+function updateTrigger() {
+  const tr = $('#wgt-trigger');
+  if (!tr) return;
+  tr.classList.toggle('is-custom', custom);
+  tr.setAttribute('aria-expanded', String(!$('#wgt-pop').hidden));
+  tr.innerHTML = `<svg class="wgt-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/><circle cx="6" cy="4" r="1.6" fill="var(--card)"/><circle cx="10" cy="8" r="1.6" fill="var(--card)"/><circle cx="7" cy="12" r="1.6" fill="var(--card)"/></svg>
+    ${custom ? 'Свой' : 'Веса'} ${miniStack(weights)} <b>100%</b>`;
+}
+
+/* ---------------- render ---------------- */
+function renderLive() {
+  const b = BY_ID.get(selectedId);
+  const el = $('#wgt-live');
+  if (el) el.innerHTML = b ? `${esc(b.n)} · <b>${n2(b.life_score)}/10</b> · место ${b.life_rank} из 83` : '';
+}
+
+function render() {
+  compute();
+  updateCounts();
+  paintMap();
+  renderLegend();
+  renderPanel();
+  updateTrigger();
+  renderLive();
+}
+
+/* ---------------- weights popover ---------------- */
+const pop = $('#wgt-pop');
+const backdrop = $('#wgt-backdrop');
+let prevFocus = null;
+let prevScroll = 0;
+
+function renderPopover() {
+  $('#wgt-sub').textContent = custom ? `Свой набор · база «${PROFILES[profileKey]?.label || 'Баланс'}» для сброса` : `Сумма всегда 100%. Остальные веса перераспределяются пропорционально.`;
+  $('#wgt-prof').innerHTML = PROF_ORDER.map((k) => `<button type="button" data-set="${k}" class="${!custom && k === profileKey ? 'is-on' : ''}" aria-pressed="${!custom && k === profileKey}">${esc(PROFILES[k].label)}</button>`).join('') + (custom ? '<button type="button" class="is-on" aria-pressed="true">Свой</button>' : '');
+  $('#wgt-rows').innerHTML = PARTS.map((k) => `<div class="wgt-row">
+      <div class="wgt-row-top"><span class="wgt-row-name"><i style="background:${PART[k].color}"></i>${PART[k].label}</span><span class="wgt-row-val" id="wv-${k}">${Math.round(weights[k] * 100)}%</span></div>
+      <div class="wgt-row-hint">${PART[k].hint}</div>
+      <input type="range" min="0" max="100" step="1" value="${Math.round(weights[k] * 100)}" style="--v:${Math.round(weights[k] * 100)}%" data-w="${k}" aria-label="${PART[k].label}, вес в процентах" />
+    </div>`).join('');
+  $('#wgt-stack').innerHTML = PARTS.map((k) => `<i style="width:${weights[k] * 100}%;background:${PART[k].color}"></i>`).join('');
+  $('#wgt-reset').textContent = `Сбросить к «${PROFILES[profileKey]?.label || 'Балансу'}»`;
+}
+
+function syncPopover() {
+  $('#wgt-sub').textContent = custom ? `Свой набор · база «${PROFILES[profileKey]?.label || 'Баланс'}» для сброса` : 'Сумма всегда 100%. Остальные веса перераспределяются пропорционально.';
+  $('#wgt-prof').innerHTML = PROF_ORDER.map((k) => `<button type="button" data-set="${k}" class="${!custom && k === profileKey ? 'is-on' : ''}" aria-pressed="${!custom && k === profileKey}">${esc(PROFILES[k].label)}</button>`).join('') + (custom ? '<button type="button" class="is-on" aria-pressed="true">Свой</button>' : '');
+  PARTS.forEach((k) => {
+    const inp = $(`#wgt-rows input[data-w="${k}"]`);
+    if (inp) { inp.value = Math.round(weights[k] * 100); inp.style.setProperty('--v', Math.round(weights[k] * 100) + '%'); }
+    const v = $('#wv-' + k);
+    if (v) v.textContent = Math.round(weights[k] * 100) + '%';
+  });
+  $('#wgt-stack').innerHTML = PARTS.map((k) => `<i style="width:${weights[k] * 100}%;background:${PART[k].color}"></i>`).join('');
+  $('#wgt-reset').textContent = `Сбросить к «${PROFILES[profileKey]?.label || 'Балансу'}»`;
+}
+
+$('#wgt-rows').addEventListener('input', onSlide);
+$('#wgt-prof').addEventListener('click', (e) => { const b = e.target.closest('[data-set]'); if (!b) return; e.stopPropagation(); setProfile(b.dataset.set); });
+
+function setProfile(key) {
+  const p = PROFILES[key];
+  if (!p) return;
+  profileKey = key;
+  weights = { ...p.weights };
+  rentOrder = !!p.rentOrder;
+  custom = false;
+  renderFilter();
+  renderPopover();
+  render();
+}
+
+function onSlide(e) {
+  const moved = e.target.dataset.w;
+  const target = Number(e.target.value);
+  weights = redistribute(weights, moved, target);
+  custom = true;
+  rentOrder = false;
+  // profile segment must switch to «Свой» on the first edit; re-render once
+  if (!filterRow.querySelector('[data-profile="custom"]')) renderFilter();
+  syncPopover();
+  render();
+}
+
+function openPopover() {
+  prevFocus = document.activeElement;
+  prevScroll = window.scrollY;
+  renderPopover();
+  pop.hidden = false;
+  backdrop.hidden = false;
+  requestAnimationFrame(() => {
+    pop.classList.add('is-open');
+    backdrop.classList.add('is-open');
+  });
+  const trig = $('#wgt-trigger');
+  const r = trig.getBoundingClientRect();
+  if (window.innerWidth > 900) {
+    const width = pop.offsetWidth;
+    const left = Math.max(12, Math.min(window.innerWidth - width - 12, r.right - width));
+    const top = Math.min(window.innerHeight - pop.offsetHeight - 12, r.bottom + 8);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${Math.max(12, top)}px`;
+  } else {
+    pop.style.left = '';
+    pop.style.top = '';
+  }
+  if (window.innerWidth <= 900) {
+    const canvas = $('.map-canvas');
+    if (canvas) {
+      const y = canvas.getBoundingClientRect().top + window.scrollY - 66;
+      const html = document.documentElement;
+      const prev = html.style.scrollBehavior;
+      html.style.scrollBehavior = 'auto';
+      window.scrollTo(0, Math.max(0, y));
+      html.style.scrollBehavior = prev;
+    }
+    document.body.classList.add('wgt-lock');
+  }
+  updateTrigger();
+  pop.setAttribute('aria-modal', String(window.innerWidth <= 900));
+  pop.focus({ preventScroll: true });
+}
+function closePopover() {
+  pop.classList.remove('is-open');
+  backdrop.classList.remove('is-open');
+  document.body.classList.remove('wgt-lock');
+  $('#wgt-trigger')?.setAttribute('aria-expanded', 'false');
+  setTimeout(() => { pop.hidden = true; backdrop.hidden = true; }, 180);
+  if (window.innerWidth <= 900) {
+    const html = document.documentElement;
+    const prev = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    window.scrollTo(0, prevScroll);
+    html.style.scrollBehavior = prev;
+  }
+  if (prevFocus && prevFocus.focus) prevFocus.focus();
+}
+$('#wgt-close').addEventListener('click', closePopover);
+$('#wgt-ok').addEventListener('click', closePopover);
+$('#wgt-reset').addEventListener('click', () => setProfile(profileKey));
+backdrop.addEventListener('click', closePopover);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) closePopover(); });
+document.addEventListener('click', (e) => {
+  if (pop.hidden) return;
+  if (!e.target.isConnected) return;
+  if (e.target.closest('#wgt-pop') || e.target.closest('#wgt-trigger')) return;
+  closePopover();
+});
+window.addEventListener('resize', () => {
+  if (pop.hidden) return;
+  pop.setAttribute('aria-modal', String(window.innerWidth <= 900));
+  if (window.innerWidth > 900) {
+    const r = $('#wgt-trigger')?.getBoundingClientRect();
+    if (!r) return;
+    const width = pop.offsetWidth;
+    pop.style.left = `${Math.max(12, Math.min(window.innerWidth - width - 12, r.right - width))}px`;
+    pop.style.top = `${Math.max(12, Math.min(window.innerHeight - pop.offsetHeight - 12, r.bottom + 8))}px`;
+  } else { pop.style.left = ''; pop.style.top = ''; }
+});
+
+/* ---------------- init ---------------- */
+function geomCentroid(geom) {
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  let best = null, bestArea = -1;
+  for (const poly of polys) {
+    const ring = poly[0]; let a = 0;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+    a = Math.abs(a / 2);
+    if (a > bestArea) { bestArea = a; best = ring; }
+  }
+  if (!best) return [0, 0];
+  let a = 0, cx = 0, cy = 0;
+  for (let i = 0, j = best.length - 1; i < best.length; j = i++) {
+    const f = best[j][0] * best[i][1] - best[i][0] * best[j][1];
+    a += f; cx += (best[j][0] + best[i][0]) * f; cy += (best[j][1] + best[i][1]) * f;
+  }
+  if (Math.abs(a) < 1e-9) { const p = best.reduce((s, q) => [s[0] + q[0], s[1] + q[1]], [0, 0]); return [p[0] / best.length, p[1] / best.length]; }
+  a *= 3;
+  return [cx / a, cy / a];
+}
+
+const params = new URLSearchParams(location.search);
+const barrio = params.get('barrio');
+if (barrio && BY_ID.has(barrio)) selectedId = barrio;
+const wParam = params.get('weights');
+if (wParam) {
+  const nums = wParam.split(',').map(Number);
+  if (nums.length === 5 && nums.every((v) => Number.isFinite(v) && v >= 0) && Math.round(nums.reduce((a, b) => a + b, 0)) === 100) {
+    const raw = {}; PARTS.forEach((k, i) => { raw[k] = nums[i]; });
+    weights = normalise(raw); custom = true; rentOrder = false;
+  }
+}
+compute();
+renderFilter();
+render();
+if (params.get('open') === '1') setTimeout(openPopover, 60);
+})();
+</script>
+</body>
+</html>
