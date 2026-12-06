@@ -396,6 +396,13 @@ const LIFE = {
   na: { label: 'Нет данных', short: 'Нет данных', color: '#b9ae9d' }
 };
 const LIFE_PARTS = ['safe', 'socio', 'serv', 'green', 'quiet'];
+const LIFE_PART_META = {
+  safe: { label: 'Безопасность', hint: 'опрос мэрии по округу', color: '#2f7d4f' },
+  socio: { label: 'Доход и занятость', hint: 'доход, занятость, уязвимость', color: '#7fa7a3' },
+  serv: { label: 'Сервисы', hint: 'транспорт и повседневные услуги', color: '#7b6a9a' },
+  green: { label: 'Зелень', hint: 'парки, сады, газоны', color: '#6f8f3f' },
+  quiet: { label: 'Тишина', hint: 'шум у жилья и бары', color: '#8a8f96' }
+};
 const LIFE_PENALTY = CITY.lifePenaltyServ != null ? CITY.lifePenaltyServ : 2;
 const LIFE_PENALTY_SERV_THRESHOLD = 2;
 const LIFE_GREEN_GATE = CITY.lifeGreenGate != null ? CITY.lifeGreenGate : 2;
@@ -405,7 +412,20 @@ const LIFE_PROFILES = CITY.lifeProfiles || {
   services: { label: 'Сервисы', weights: { safe: 0.25, socio: 0.25, serv: 0.30, green: 0.10, quiet: 0.10 } },
   budget: { label: 'Бюджет', weights: { safe: 0.25, socio: 0.30, serv: 0.15, green: 0.20, quiet: 0.10 }, rentOrder: true }
 };
+const LIFE_PROFILE_ORDER = ['balanced', 'services', 'budget'];
+const LIFE_PROFILE_DATIVE = { balanced: 'Балансу', services: 'Сервисам', budget: 'Бюджету' };
+const LIFE_PROFILE_KEYS = Object.keys(LIFE_PROFILES);
 let lifeProfile = 'balanced';
+/* Пользовательский набор весов живёт только в сессии страницы.
+   lifeProfile — база для сброса (последний выбранный именованный профиль). */
+let lifeWeights = { ...(LIFE_PROFILES.balanced || LIFE_PROFILES[LIFE_PROFILE_KEYS[0]]).weights };
+let lifeCustom = false;
+let lifeRentOrder = false;
+/* Состояние поповера весов — объявлено здесь, потому что его читают
+   renderLifeFilter, setLifeProfile и live-пайплайн. */
+let weightsOpen = false;
+let weightsLastHeavy = 0;
+let weightsHeavyTimer = 0;
 const lifeCat = b => LIFE[b.life_cat] || LIFE.na;
 const VULN_CAT_RU = { Alta: 'Высокая', Media: 'Средняя', Baja: 'Низкая' };
 const vulnCatRu = v => VULN_CAT_RU[v] || '—';
@@ -427,7 +447,7 @@ function lifeCategories(order) {
   return cats;
 }
 
-function lifeRentOrder(order, cats, w) {
+function lifeOrderByRent(order, cats, w) {
   const catRank = { green: 0, amber: 1, red: 2 };
   return [...order].sort((a, b) =>
     catRank[cats.get(a.id)] - catRank[cats.get(b.id)]
@@ -436,12 +456,12 @@ function lifeRentOrder(order, cats, w) {
     || codeCmp(a, b));
 }
 
-function lifeWeightVariants(w) {
+function lifeWeightVariants(w, allowZero) {
   const out = [];
   for (const k of LIFE_PARTS) {
     for (const d of [LIFE_INSTABILITY.delta, -LIFE_INSTABILITY.delta]) {
       const v = {};
-      LIFE_PARTS.forEach(kk => { v[kk] = Math.max(0.01, w[kk] + (kk === k ? d : 0)); });
+      LIFE_PARTS.forEach(kk => { v[kk] = Math.max(allowZero ? 0 : 0.01, w[kk] + (kk === k ? d : 0)); });
       const total = LIFE_PARTS.reduce((s, kk) => s + v[kk], 0);
       LIFE_PARTS.forEach(kk => { v[kk] /= total; });
       out.push(v);
@@ -450,20 +470,18 @@ function lifeWeightVariants(w) {
   return out;
 }
 
-function computeLifeFor(profileKey) {
-  const profile = LIFE_PROFILES[profileKey] || LIFE_PROFILES.balanced;
-  const weights = profile.weights;
+function computeLifeForWeights(weights, rentOrder, allowZeroWeights) {
   const list = BARRIOS.filter(b => b.life_parts);
   const scoreOrder = lifeOrder(list, weights);
   const cats = lifeCategories(scoreOrder);
-  const rankOrder = profile.rentOrder ? lifeRentOrder(scoreOrder, cats, weights) : scoreOrder;
+  const rankOrder = rentOrder ? lifeOrderByRent(scoreOrder, cats, weights) : scoreOrder;
   rankOrder.forEach((b, i) => {
     b.life_rank = i + 1;
     b.life_score = Math.round((lifeScoreOf(b, weights) + Number.EPSILON) * 100) / 100;
     b.life_cat = cats.get(b.id);
     b.life_penalty = lifePenalty(b);
   });
-  const variants = lifeWeightVariants(weights);
+  const variants = lifeWeightVariants(weights, !!allowZeroWeights);
   const flips = new Map(list.map(b => [b.id, 0]));
   for (const w of variants) {
     const variantCats = lifeCategories(lifeOrder(list, w));
@@ -484,7 +502,37 @@ function computeLifeFor(profileKey) {
     b._lifeUnstable = false;
   });
 }
-computeLifeFor(lifeProfile);
+
+function computeLifeFor(profileKey) {
+  const profile = LIFE_PROFILES[profileKey] || LIFE_PROFILES.balanced;
+  computeLifeForWeights(profile.weights, !!profile.rentOrder, false);
+}
+computeLifeForWeights(lifeWeights, lifeRentOrder, false);
+
+/* Перераспределение весов: moved получает ровно target (0…100),
+   остальные делят остаток пропорционально текущим; округление — largest remainder,
+   поэтому сумма всегда ровно 100 целых процентов. Возвращает доли. */
+function redistributeWeights(current, moved, target) {
+  const t = Math.max(0, Math.min(100, Math.round(Number(target) || 0)));
+  const cur = {};
+  LIFE_PARTS.forEach(k => { cur[k] = Math.max(0, Number(current[k]) || 0) * 100; });
+  const others = LIFE_PARTS.filter(k => k !== moved);
+  const rest = 100 - t;
+  const sum = others.reduce((s, k) => s + cur[k], 0);
+  const raw = { [moved]: t };
+  if (sum <= 1e-9) others.forEach(k => { raw[k] = rest / others.length; });
+  else others.forEach(k => { raw[k] = cur[k] / sum * rest; });
+  const floor = {};
+  let used = 0;
+  LIFE_PARTS.forEach(k => { floor[k] = Math.floor(raw[k] + 1e-9); used += floor[k]; });
+  const frac = LIFE_PARTS.map((k, i) => ({
+    k, i, f: raw[k] - Math.floor(raw[k] + 1e-9)
+  })).sort((a, b) => b.f - a.f || a.i - b.i);
+  for (let i = 0; i < 100 - used; i++) floor[frac[i % frac.length].k] += 1;
+  const out = {};
+  LIFE_PARTS.forEach(k => { out[k] = floor[k] / 100; });
+  return out;
+}
 
 /* ---------------- flood (PATRICOVA) ---------------- */
 const FLOOD_LEVELS = {
@@ -633,6 +681,9 @@ const LAYER_ORDER = ['plan','life','safety','vuln','pop','rentMarket','rentOffic
 let layerKey = 'life';
 let yearIndex = 0;
 let selectedId = null;
+/* Последний открытый баррио: мобильный лист весов показывает live-строку,
+   даже если карточку уже закрыли (закрытие карточки сбрасывает selectedId). */
+let lastLifePreviewId = null;
 let playTimer = null;
 
 let lifeFilter = 'all';
@@ -643,25 +694,38 @@ const lifeCounts = () => {
   return c;
 };
 const lifeFilterAll = () => lifeFilter === 'all';
-const lifeProfileData = () => LIFE_PROFILES[lifeProfile] || LIFE_PROFILES.balanced;
+const lifeProfileData = () => lifeCustom
+  ? { label: 'Свой', weights: lifeWeights, rentOrder: lifeRentOrder }
+  : (LIFE_PROFILES[lifeProfile] || LIFE_PROFILES.balanced);
 const lifeProfileLabel = () => lifeProfileData().label;
+const lifePercentages = () => LIFE_PARTS.map(k => Math.round(lifeWeights[k] * 100));
 const lifeWeightsLine = () => {
-  const p = lifeProfileData();
-  const w = p.weights;
-  const base = `безопасность (опрос округа) ${Math.round(w.safe * 100)} %, доход и занятость ${Math.round(w.socio * 100)} %, сервисы (транспорт и услуги) ${Math.round(w.serv * 100)} %, зелень ${Math.round(w.green * 100)} %, тишина ${Math.round(w.quiet * 100)} %`;
-  return p.rentOrder ? `веса как в «Балансе» (${base}); внутри цвета — дешевле выше` : base;
+  const w = lifePercentages();
+  const base = `безопасность (опрос округа) ${w[0]} %, доход и занятость ${w[1]} %, сервисы (транспорт и услуги) ${w[2]} %, зелень ${w[3]} %, тишина ${w[4]} %`;
+  if (lifeCustom) return base;
+  return lifeRentOrder ? `веса как в «Балансе» (${base}); внутри цвета — дешевле выше` : base;
 };
 
-function setLifeProfile(key) {
-  if (!LIFE_PROFILES[key]) return;
-  lifeProfile = key;
-  computeLifeFor(key);
+function recomputeLife() {
+  computeLifeForWeights(lifeWeights, lifeRentOrder, lifeCustom);
   if (selectedId && lifeFilter !== 'all') {
     const b = BY_ID.get(selectedId);
     if (b && b.life_cat !== lifeFilter) lifeFilter = 'all';
   }
+}
+
+function setLifeProfile(key) {
+  const profile = LIFE_PROFILES[key];
+  if (!profile) return;
+  lifeProfile = key;
+  lifeWeights = { ...profile.weights };
+  lifeRentOrder = !!profile.rentOrder;
+  lifeCustom = false;
+  weightsLastHeavy = 0;
+  recomputeLife();
   paint();
   renderTable();
+  syncWeightsPanel();
 }
 
 function applyLifeFilter() {
@@ -672,6 +736,10 @@ function applyLifeFilter() {
   });
   applyView();
 }
+
+const lifeMiniStack = () => `<span class="wgt-stack-mini" aria-hidden="true">${LIFE_PARTS.map(k => `<i style="width:${lifeWeights[k] * 100}%;background:${LIFE_PART_META[k].color}"></i>`).join('')}</span>`;
+const weightsTriggerInner = () => `<svg class="wgt-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/><circle cx="6" cy="4" r="1.6" fill="var(--card)"/><circle cx="10" cy="8" r="1.6" fill="var(--card)"/><circle cx="7" cy="12" r="1.6" fill="var(--card)"/></svg>
+      ${lifeCustom ? 'Свой' : 'Веса'} ${lifeMiniStack()} <b>100%</b>`;
 
 function renderLifeFilter() {
   if (!lifeFilterRow) return;
@@ -687,8 +755,10 @@ function renderLifeFilter() {
       </button>`).join('')}
     <span class="lf-label">Профиль</span>
     <div class="seg" role="group" aria-label="Профиль оценки">
-      ${Object.entries(LIFE_PROFILES).map(([k, p]) => `<button type="button" data-profile="${k}" class="${k === lifeProfile ? 'is-on' : ''}" aria-pressed="${k === lifeProfile}">${esc(p.label)}</button>`).join('')}
+      ${LIFE_PROFILE_ORDER.filter(k => LIFE_PROFILES[k]).map(k => `<button type="button" data-profile="${k}" class="${!lifeCustom && k === lifeProfile ? 'is-on' : ''}" aria-pressed="${!lifeCustom && k === lifeProfile}">${esc(LIFE_PROFILES[k].label)}</button>`).join('')}
+      ${lifeCustom ? '<button type="button" data-profile="custom" class="is-on" aria-pressed="true">Свой</button>' : ''}
     </div>
+    <button type="button" class="wgt-trigger${lifeCustom ? ' is-custom' : ''}" id="wgt-trigger" aria-haspopup="dialog" aria-expanded="${weightsOpen}" aria-controls="wgt-pop">${weightsTriggerInner()}</button>
     <span class="lf-note">${c.na} баррио без полных данных · <a href="#life-method">как считается</a> · <a href="#life-why">почему</a></span>`;
   lifeFilterRow.querySelectorAll('[data-life]').forEach(btn => btn.addEventListener('click', () => {
     const v = btn.dataset.life;
@@ -702,10 +772,286 @@ function renderLifeFilter() {
       else renderPanel();
     }
   }));
-  lifeFilterRow.querySelectorAll('[data-profile]').forEach(btn => btn.addEventListener('click', () => {
-    setLifeProfile(btn.dataset.profile);
+  lifeFilterRow.querySelectorAll('[data-profile]').forEach(btn => btn.addEventListener('click', e => {
+    if (btn.dataset.profile === 'custom') { e.stopPropagation(); openWeights(); }
+    else setLifeProfile(btn.dataset.profile);
   }));
+  const trig = lifeFilterRow.querySelector('#wgt-trigger');
+  if (trig) trig.addEventListener('click', () => openWeights());
 }
+
+/* ---------------- life weights panel ---------------- */
+const weightsPop = $('#wgt-pop');
+const weightsBackdrop = $('#wgt-backdrop');
+const weightsRows = $('#wgt-rows');
+const weightsProf = $('#wgt-prof');
+const weightsSub = $('#wgt-sub');
+const weightsStack = $('#wgt-stack');
+const weightsReset = $('#wgt-reset');
+const weightsLive = $('#wgt-live');
+
+let weightsPrevFocus = null;
+let weightsPrevScroll = 0;
+let weightsRaf = 0;
+let weightsHideTimer = 0;
+
+const isWeightsMobile = () => window.matchMedia('(max-width: 900px)').matches;
+const weightsPercent = k => Math.round(lifeWeights[k] * 100);
+const ruWeight = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'процент' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'процента' : 'процентов'}`;
+const lifeBaseLabel = () => (LIFE_PROFILES[lifeProfile] || LIFE_PROFILES.balanced).label;
+
+function updateWeightsTrigger() {
+  const tr = lifeFilterRow && lifeFilterRow.querySelector('#wgt-trigger');
+  if (!tr) return;
+  tr.classList.toggle('is-custom', lifeCustom);
+  tr.setAttribute('aria-expanded', String(weightsOpen));
+  tr.innerHTML = weightsTriggerInner();
+}
+
+function updateWeightsLive() {
+  if (!weightsLive) return;
+  const id = selectedId || lastLifePreviewId;
+  const b = id ? BY_ID.get(id) : null;
+  weightsLive.innerHTML = b && b.life_rank != null
+    ? `${esc(b.n)} · <b>${n2(b.life_score)}/10</b> · место ${b.life_rank} из 83`
+    : '';
+}
+
+function renderWeightsProfiles() {
+  if (!weightsProf) return;
+  const keys = LIFE_PROFILE_ORDER.filter(k => LIFE_PROFILES[k]);
+  weightsProf.innerHTML = keys.map(k => `<button type="button" data-wset="${k}" class="${!lifeCustom && k === lifeProfile ? 'is-on' : ''}" aria-pressed="${!lifeCustom && k === lifeProfile}">${esc(LIFE_PROFILES[k].label)}</button>`).join('')
+    + (lifeCustom ? '<button type="button" class="is-on" aria-pressed="true" data-wset="custom">Свой</button>' : '');
+}
+
+function renderWeightsRows() {
+  if (!weightsRows) return;
+  weightsRows.innerHTML = LIFE_PARTS.map(k => {
+    const v = weightsPercent(k);
+    const m = LIFE_PART_META[k];
+    return `<div class="wgt-row">
+      <div class="wgt-row-top"><span class="wgt-row-name"><i style="background:${m.color}"></i>${m.label}</span><span class="wgt-row-val" id="wv-${k}">${v}%</span></div>
+      <div class="wgt-row-hint">${m.hint}</div>
+      <input type="range" min="0" max="100" step="1" value="${v}" style="--v:${v}%" data-w="${k}" aria-label="${m.label}, вес в процентах" aria-valuetext="${ruWeight(v)}" />
+    </div>`;
+  }).join('');
+}
+
+function syncWeightsPanel(rebuildRows) {
+  if (!weightsOpen || !weightsPop) { updateWeightsTrigger(); return; }
+  renderWeightsProfiles();
+  if (rebuildRows) renderWeightsRows();
+  LIFE_PARTS.forEach(k => {
+    const v = weightsPercent(k);
+    const inp = weightsRows && weightsRows.querySelector(`input[data-w="${k}"]`);
+    if (inp) {
+      inp.value = String(v);
+      inp.style.setProperty('--v', v + '%');
+      inp.setAttribute('aria-valuetext', ruWeight(v));
+    }
+    const lab = document.getElementById('wv-' + k);
+    if (lab) lab.textContent = v + '%';
+  });
+  if (weightsStack) weightsStack.innerHTML = LIFE_PARTS.map(k => `<i style="width:${lifeWeights[k] * 100}%;background:${LIFE_PART_META[k].color}"></i>`).join('');
+  if (weightsSub) weightsSub.textContent = lifeCustom
+    ? `Свой набор · база «${lifeBaseLabel()}» для сброса`
+    : 'Сумма всегда 100%. Остальные веса перераспределяются пропорционально.';
+  if (weightsReset) weightsReset.textContent = `Сбросить к «${LIFE_PROFILE_DATIVE[lifeProfile] || lifeBaseLabel()}»`;
+  updateWeightsLive();
+  updateWeightsTrigger();
+}
+
+function renderWeightsPanel() {
+  renderWeightsProfiles();
+  renderWeightsRows();
+  syncWeightsPanel(false);
+}
+
+function positionWeightsPanel() {
+  if (!weightsPop) return;
+  if (isWeightsMobile()) {
+    weightsPop.style.left = '';
+    weightsPop.style.top = '';
+    return;
+  }
+  const trig = lifeFilterRow && lifeFilterRow.querySelector('#wgt-trigger');
+  if (!trig) return;
+  const r = trig.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  const vh = window.innerHeight;
+  const w = weightsPop.offsetWidth || 396;
+  const h = weightsPop.offsetHeight;
+  const left = Math.max(12, Math.min(vw - w - 12, r.right - w));
+  const top = Math.max(12, Math.min(vh - h - 12, r.bottom + 8));
+  weightsPop.style.left = left + 'px';
+  weightsPop.style.top = top + 'px';
+}
+
+function openWeights() {
+  if (!weightsPop || weightsOpen) return;
+  weightsOpen = true;
+  weightsPrevFocus = document.activeElement;
+  weightsPrevScroll = window.scrollY || 0;
+  weightsLastHeavy = 0;
+  clearTimeout(weightsHeavyTimer);
+  const mobile = isWeightsMobile();
+  weightsPop.setAttribute('aria-modal', String(mobile));
+  renderWeightsPanel();
+  weightsPop.hidden = false;
+  if (weightsBackdrop) weightsBackdrop.hidden = !mobile;
+  if (mobile) {
+    if (panel && panel.classList.contains('is-open')) {
+      panel.classList.remove('is-open');
+      document.body.classList.remove('sheet-open');
+      if (backdrop) backdrop.classList.remove('is-open');
+    }
+    const canvas = $('#map-canvas');
+    if (canvas) {
+      const y = canvas.getBoundingClientRect().top + window.scrollY - 66;
+      const html = document.documentElement;
+      const prev = html.style.scrollBehavior;
+      html.style.scrollBehavior = 'auto';
+      window.scrollTo(0, Math.max(0, y));
+      html.style.scrollBehavior = prev;
+    }
+    document.body.classList.add('weights-lock');
+    if (weightsBackdrop) weightsBackdrop.classList.add('is-open');
+  }
+  positionWeightsPanel();
+  updateWeightsTrigger();
+  weightsPop.focus({ preventScroll: true });
+  if (mobile) requestAnimationFrame(() => { if (weightsOpen) weightsPop.classList.add('is-open'); });
+}
+
+function closeWeights() {
+  if (!weightsOpen || !weightsPop) return;
+  const wasMobile = isWeightsMobile();
+  weightsOpen = false;
+  weightsPop.classList.remove('is-open');
+  if (weightsBackdrop) weightsBackdrop.classList.remove('is-open');
+  document.body.classList.remove('weights-lock');
+  updateWeightsTrigger();
+  clearTimeout(weightsHideTimer);
+  weightsHideTimer = setTimeout(() => {
+    if (weightsOpen) return;
+    weightsPop.hidden = true;
+    if (weightsBackdrop) weightsBackdrop.hidden = true;
+  }, 200);
+  if (wasMobile) {
+    const html = document.documentElement;
+    const prev = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    window.scrollTo(0, weightsPrevScroll);
+    html.style.scrollBehavior = prev;
+  }
+  const trig = (lifeFilterRow && lifeFilterRow.querySelector('#wgt-trigger')) || weightsPrevFocus;
+  if (trig && trig.focus) trig.focus({ preventScroll: true });
+}
+
+function paintLifeMap() {
+  BARRIOS.forEach(b => {
+    b._el.setAttribute('fill', b.life_cat === 'na' ? 'url(#hatch)' : lifeCat(b).color);
+    b._el.classList.toggle('is-unstable', !!b._lifeUnstable);
+  });
+}
+
+function applyLifeLive(force) {
+  if (layerKey !== 'life') return;
+  const prevFilter = lifeFilter;
+  recomputeLife();
+  paintLifeMap();
+  updateLegend();
+  applyLifeFilter();
+  const filterChanged = lifeFilter !== prevFilter;
+  if (filterChanged) renderLifeFilter();
+  const now = performance.now();
+  const heavy = force || filterChanged || now - weightsLastHeavy > 90;
+  if (heavy) {
+    weightsLastHeavy = now;
+    if (selectedId) renderPanel();
+    else renderDefaultPanel();
+  }
+  updateTableLife();
+  if (force || filterChanged) renderTable();
+  else {
+    clearTimeout(weightsHeavyTimer);
+    weightsHeavyTimer = setTimeout(() => { weightsHeavyTimer = 0; applyLifeLive(true); }, 95);
+  }
+  updateWeightsTrigger();
+  updateWeightsLive();
+}
+
+function scheduleLifeLive() {
+  if (weightsRaf) return;
+  weightsRaf = requestAnimationFrame(() => {
+    weightsRaf = 0;
+    applyLifeLive();
+  });
+}
+
+function onWeightsSlide(e) {
+  const inp = e.target.closest('input[data-w]');
+  if (!inp) return;
+  const key = inp.dataset.w;
+  if (!LIFE_PARTS.includes(key)) return;
+  lifeWeights = redistributeWeights(lifeWeights, key, Number(inp.value));
+  lifeCustom = true;
+  lifeRentOrder = false;
+  if (!lifeFilterRow.querySelector('[data-profile="custom"]')) renderLifeFilter();
+  syncWeightsPanel(false);
+  scheduleLifeLive();
+}
+
+if (weightsRows) weightsRows.addEventListener('input', onWeightsSlide);
+if (weightsRows) weightsRows.addEventListener('change', () => {
+  if (weightsRaf) { cancelAnimationFrame(weightsRaf); weightsRaf = 0; }
+  applyLifeLive(true);
+});
+if (weightsProf) weightsProf.addEventListener('click', e => {
+  const btn = e.target.closest('[data-wset]');
+  if (!btn || btn.dataset.wset === 'custom') return;
+  setLifeProfile(btn.dataset.wset);
+});
+if (weightsReset) weightsReset.addEventListener('click', () => setLifeProfile(lifeProfile));
+if ($('#wgt-close')) $('#wgt-close').addEventListener('click', closeWeights);
+if ($('#wgt-ok')) $('#wgt-ok').addEventListener('click', closeWeights);
+if (weightsBackdrop) weightsBackdrop.addEventListener('click', closeWeights);
+
+document.addEventListener('click', e => {
+  if (!weightsOpen || isWeightsMobile()) return;
+  if (!e.target.isConnected) return;
+  if (e.target.closest('#wgt-pop') || e.target.closest('#wgt-trigger')) return;
+  closeWeights();
+});
+
+document.addEventListener('keydown', e => {
+  if (!weightsOpen || !isWeightsMobile() || e.key !== 'Tab') return;
+  const focusables = weightsPop.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === weightsPop)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
+
+window.addEventListener('resize', () => {
+  if (!weightsOpen) return;
+  const mobile = isWeightsMobile();
+  weightsPop.setAttribute('aria-modal', String(mobile));
+  if (mobile) {
+    if (weightsBackdrop) { weightsBackdrop.hidden = false; weightsBackdrop.classList.add('is-open'); }
+    document.body.classList.add('weights-lock');
+  } else {
+    if (weightsBackdrop) { weightsBackdrop.classList.remove('is-open'); weightsBackdrop.hidden = true; }
+    document.body.classList.remove('weights-lock');
+  }
+  positionWeightsPanel();
+});
 
 const currentLayer = () => LAYERS[layerKey];
 const currentProp = () => {
@@ -872,7 +1218,7 @@ const showTip = (e, b) => {
     const cat = lifeCat(b);
     const budget = !!lifeProfileData().rentOrder;
     valueHtml = `<div class="tt-value" style="color:${cat.color}">${cat.label}${b.life_score != null ? ' · ' + n2(b.life_score) + '/10 · ' + b.life_rank + '/83' : ''}</div>
-      <div class="tt-note">${b.life_cat === 'na' ? 'нет полного набора данных' : `${budget ? 'цвет как в «Балансе», порядок — по цене' : `профиль «${lifeProfileLabel()}»`} · место ${b.life_rank} из 83${b._lifeUnstable ? ' · цвет на границе' : ''} · безопасность — опрос по округу`}</div>`;
+      <div class="tt-note">${b.life_cat === 'na' ? 'нет полного набора данных' : `${budget ? 'цвет как в «Балансе», порядок — по цене' : (lifeCustom ? 'набор «Свой»' : `профиль «${lifeProfileLabel()}»`)} · место ${b.life_rank} из 83${b._lifeUnstable ? ' · цвет на границе' : ''} · безопасность — опрос по округу`}</div>`;
   } else if (l.kind === 'safety') {
     valueHtml = `<div class="tt-value">${n2(b.safety_rating)}/10</div>
       <div class="tt-note">неуверенно ночью ${pct(b.safety_night)} · жертвы ${pct(b.safety_victim)}</div>
@@ -973,6 +1319,7 @@ function selectBarrio(id, opts = {}) {
     renderTable();
   }
   selectedId = id;
+  lastLifePreviewId = id;
   BARRIOS.forEach(x => x._el.classList.toggle('is-selected', x.id === id));
   $$('#barrio-tbody tr').forEach(tr => tr.classList.toggle('is-selected', tr.dataset.id === id));
   renderPanel();
@@ -1138,6 +1485,7 @@ LAYER_ORDER.forEach(key => {
     layerKey = key;
     yearIndex = LAYERS[key].series ? LAYERS[key].series.length - 1 : 0;
     if (key === 'life') lifeFilter = 'all';
+    if (key !== 'life' && weightsOpen) closeWeights();
     $$('.chip', chips).forEach(c => c.setAttribute('aria-pressed', String(c.dataset.layer === key)));
     paint();
     renderTable();
@@ -1219,6 +1567,8 @@ function webSection(b) {
 }
 
 function renderDefaultPanel() {
+  const prevId = panel.dataset.barrioId || '';
+  const prevScroll = panel.scrollTop;
   const l = currentLayer();
   const withVal = BARRIOS.filter(b => {
     if (l.kind === 'cat') return !!b[l.prop];
@@ -1267,7 +1617,7 @@ function renderDefaultPanel() {
     lifeSummary = `<div class="life-summary">
         ${['green', 'amber', 'red'].map(k => `<div class="life-summary-item life-${k}"><i></i><span>${LIFE[k].short}</span><b>${c[k]}</b></div>`).join('')}
       </div>
-      <p class="metric-note">Профиль «${esc(lifeProfileLabel())}». Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений. <a href="#life-method">Как считается</a> · <a href="#life-why">Почему такие цвета</a>.</p>`;
+      <p class="metric-note">${lifeCustom ? 'Набор «Свой»' : `Профиль «${esc(lifeProfileLabel())}»`}. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений. <a href="#life-method">Как считается</a> · <a href="#life-why">Почему такие цвета</a>.</p>`;
   }
   panel.innerHTML = `
     <div class="panel-empty">
@@ -1285,11 +1635,15 @@ function renderDefaultPanel() {
       <p class="panel-foot">Слой: ${esc(l.note)} ${l.source ? `<a href="${l.source}" ${l.source.startsWith('#') ? '' : 'target="_blank" rel="noopener"'}>Источник</a>.` : ''}</p>
     </div>`;
   $$('[data-jump]', panel).forEach(btn => btn.addEventListener('click', () => selectBarrio(btn.dataset.jump, { zoom: true })));
+  panel.dataset.barrioId = '';
+  panel.scrollTop = prevId === '' ? prevScroll : 0;
 }
 
 function renderPanel() {
   const b = BY_ID.get(selectedId);
   if (!b) { renderDefaultPanel(); return; }
+  const prevId = panel.dataset.barrioId || '';
+  const prevScroll = panel.scrollTop;
   const d = DIST_BY_ID.get(b.d);
   const v2023 = (b.det?.votos || []).find(v => v.e === '23') || (b.det?.votos || [])[0];
   const parties = v2023 ? Object.entries(v2023.pct).sort((a, b) => b[1] - a[1]).slice(0, 5) : [];
@@ -1333,7 +1687,7 @@ function renderPanel() {
     <div class="panel-section">
       <h3>Для жизни</h3>
       ${metric('Итоговый балл', b.life_score != null ? n2(b.life_score) + '/10' : '—', '2024–2026', '#life-method', 'is-total')}
-      ${b.life_rank != null ? metric('Место в рейтинге', `${b.life_rank} из 83`, `профиль «${lifeProfileLabel()}»`, '#life-method') : ''}
+      ${b.life_rank != null ? metric('Место в рейтинге', `${b.life_rank} из 83`, lifeCustom ? 'свой набор' : `профиль «${lifeProfileLabel()}»`, '#life-method') : ''}
       ${b.life_parts ? barList([
         ['Безопасность (опрос, округ)', b.life_parts.safe * 10, '#2f7d4f', n1(b.life_parts.safe)],
         ['Доход, занятость, уязвимость', b.life_parts.socio * 10, '#7fa7a3', n1(b.life_parts.socio)],
@@ -1343,7 +1697,7 @@ function renderPanel() {
         ['Цена аренды — не влияет на цвет', b.life_parts.rent * 10, '#b9ae9d', n1(b.life_parts.rent)]
       ]) : '<p class="metric-note">Для этого баррио нет полного набора данных для расчёта.</p>'}
       ${b.life_quiet_parts ? `<p class="metric-note">Тишина: шум у жилья ${n1(b.life_quiet_parts.noise)}/10 + мало баров ${n1(b.life_quiet_parts.bars)}/10, поровну.</p>` : ''}
-      <p class="metric-note">Профиль «${esc(lifeProfileLabel())}»: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; у 13 баррио без индекса уязвимости socio — среднее трёх показателей. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений; цена аренды в балл не входит и на цвет не влияет.${b.life_penalty ? ' −2 балла: почти нет повседневных сервисов (сервисы < 2/10, зелень не учитывается).' : ''}${b.life_gate ? ' Высокая соц.-экон. уязвимость по данным мэрии (2021): не может быть в верхней трети.' : ''}${b.life_green_gate ? ` Зелень ниже ${LIFE_GREEN_GATE}/10 (процентиль): не может быть в верхней трети.` : ''}${b._lifeUnstable ? ' Цвет на границе: при сдвиге весов на ±5 п.п. меняется.' : ''} <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
+      <p class="metric-note">${lifeCustom ? 'Набор «Свой»' : `Профиль «${esc(lifeProfileLabel())}»`}: ${lifeWeightsLine()}. Компоненты — процентили 0–10 среди 83 баррио; у 13 баррио без индекса уязвимости socio — среднее трёх показателей. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — опрос мэрии по округу, не статистика преступлений; цена аренды в балл не входит и на цвет не влияет.${b.life_penalty ? ' −2 балла: почти нет повседневных сервисов (сервисы < 2/10, зелень не учитывается).' : ''}${b.life_gate ? ' Высокая соц.-экон. уязвимость по данным мэрии (2021): не может быть в верхней трети.' : ''}${b.life_green_gate ? ` Зелень ниже ${LIFE_GREEN_GATE}/10 (процентиль): не может быть в верхней трети.` : ''}${b._lifeUnstable ? ' Цвет на границе: при сдвиге весов на ±5 п.п. меняется.' : ''} <a href="#life-method">Методика</a> · <a href="#life-why">Почему такие цвета</a>.</p>
     </div>
 
     <div class="panel-section">
@@ -1463,7 +1817,8 @@ function renderPanel() {
     <p class="panel-foot">Данные: INE, MIVAU/SERPAVI, Brains RE, LABORA, Ministerio del Interior, Ajuntament de València, OpenStreetMap. Оценки помечены словом «оценка».</p>`;
 
   $('.panel-close', panel).addEventListener('click', closePanel);
-  panel.scrollTop = 0;
+  panel.dataset.barrioId = b.id;
+  panel.scrollTop = prevId === b.id ? prevScroll : 0;
 }
 
 /* ---------------- search ---------------- */
@@ -1650,6 +2005,9 @@ function tableRows() {
   return rows;
 }
 function renderTable() {
+  const wrap = $('.table-wrap.big');
+  const scrollLeft = wrap ? wrap.scrollLeft : 0;
+  const scrollTop = wrap ? wrap.scrollTop : 0;
   renderTableHead();
   const rows = tableRows();
   $('#barrio-tbody').innerHTML = rows.map(b => `<tr data-id="${b.id}" class="${b.id === selectedId ? 'is-selected' : ''}">
@@ -1663,6 +2021,25 @@ function renderTable() {
   </tr>`).join('');
   $('#table-empty').hidden = rows.length > 0;
   $$('#barrio-tbody tr').forEach(tr => tr.addEventListener('click', () => selectBarrio(tr.dataset.id, { zoom: true, scroll: true })));
+  if (wrap) {
+    wrap.scrollLeft = scrollLeft;
+    wrap.scrollTop = scrollTop;
+  }
+}
+
+/* Live-обновление таблицы без пересборки 87 строк: меняется только колонка «Для жизни».
+   Полная пересборка (порядок, фильтр) — на change слайдера и при смене профиля. */
+const LIFE_CELL_INDEX = COLS.findIndex(c => c.key === 'life_score');
+function updateTableLife() {
+  const body = $('#barrio-tbody');
+  if (!body) return;
+  body.querySelectorAll('tr').forEach(tr => {
+    const b = BY_ID.get(tr.dataset.id);
+    if (!b) return;
+    const cell = tr.children[LIFE_CELL_INDEX];
+    if (cell) cell.innerHTML = lifeBadge(b);
+    tr.classList.toggle('is-selected', b.id === selectedId);
+  });
 }
 renderTable();
 $('#table-search').addEventListener('input', e => { tableFilter = e.target.value; renderTable(); });
@@ -1679,7 +2056,7 @@ $('#csv-btn').addEventListener('click', () => {
     ['dens2025', 'Плотность 2025'], ['est', 'Высшее образование 2021 %'], ['tranq', 'Индекс Barriómetro 0-10'],
     ['verde', 'Зелень Barriómetro 0-10'],
     ['w23', 'Победитель 2023'], ['life_score', 'Балл «для жизни» 0-10'], ['life_rank', 'Место «для жизни»'],
-    ['life_profile', 'Профиль «для жизни»'], ['life_cat', 'Категория «для жизни»'],
+    ['life_profile', 'Профиль «для жизни»'], ['life_weights', 'Веса «для жизни», %'], ['life_cat', 'Категория «для жизни»'],
     ['life_flip', 'Устойчивость цвета'], ['life_gate', 'Ограничение: высокая уязвимость'],
     ['life_green_gate', 'Ограничение: мало зелени'],
     ['safety_rating', 'Безопасность 0-10, 2024 (округ)'], ['safety_night', 'Неуверенно ночью % 2024 (округ)'],
@@ -1698,6 +2075,7 @@ $('#csv-btn').addEventListener('click', () => {
   BARRIOS.forEach(b => lines.push(cols.map(([k]) => {
     if (k === 'life_cat') return lifeRu[b[k]] || '';
     if (k === 'life_profile') return lifeProfileLabel();
+    if (k === 'life_weights') return lifePercentages().join('/');
     if (k === 'life_flip') return b._lifeFlip == null ? '' : b._lifeFlip.toFixed(3);
     if (k === 'life_gate') return b[k] || '';
     if (k === 'life_green_gate') return b[k] ? 'да' : '';
@@ -1718,6 +2096,7 @@ $('#csv-btn').addEventListener('click', () => {
 /* ---------------- keyboard / init ---------------- */
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
+    if (weightsOpen) { closeWeights(); return; }
     if (searchResults.hidden === false) searchResults.hidden = true;
     else if (selectedId) closePanel();
   }
