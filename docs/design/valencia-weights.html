@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Веса life-рейтинга — прототип</title>
+<title>Life-рейтинг: 4 критерия, рейл и веса — прототип</title>
 <link rel="stylesheet" href="../../styles.css" />
 <style>
 /* ============================================================
-   Прототип: веса критериев life-рейтинга.
+   Прототип: life-рейтинг из четырёх критериев, легенда и веса в правом рейле.
    Использует токены и базовые классы приложения (styles.css),
    реальные данные (data.js, parks.js) и те же формулы, что app.js.
    ============================================================ */
@@ -75,7 +75,9 @@
 .wgt-foot .ok{background:var(--ink);color:#fff8ec;border:1px solid var(--ink);border-radius:9px;padding:7px 13px;font-size:12px;font-weight:600}
 .wgt-foot .ok:hover{background:var(--ink-2)}
 .wgt-note{padding:0 14px 8px;font-size:10px;color:var(--muted-2);line-height:1.45}
-.wgt-live{display:none}
+.wgt-live{display:block;margin-top:5px;font-size:11px;color:var(--muted)}
+.wgt-live:empty{display:none}
+.wgt-live b{color:var(--accent-2);font-variant-numeric:tabular-nums}
 .wgt-backdrop{position:fixed;inset:0;z-index:110;background:rgba(20,24,30,.34);opacity:0;pointer-events:none;transition:opacity .22s}
 .wgt-backdrop.is-open{opacity:1;pointer-events:auto}
 
@@ -103,6 +105,27 @@
   .wgt-trigger{font-size:11.5px;padding:6px 9px}
   .wgt-stack-mini{width:38px}
   .wgt-total{padding:7px 15px 9px}
+}
+
+/* ---------- approved 4-criteria right rail ---------- */
+.panel-close { display: none; }
+.map-body { grid-template-columns: minmax(0, 1fr) 392px; }
+.map-side { display: flex; flex-direction: column; min-height: 0; height: clamp(540px, 74vh, 860px); background: var(--card); overflow: hidden; }
+.map-side .map-legend { position: static; max-width: none; border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; box-shadow: none; backdrop-filter: none; padding: 10px 14px; flex: none; margin: 0; }
+@media (min-width: 901px) {
+  .map-side .panel { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
+}
+body.weights-open .panel { display: none; }
+.map-side .wgt-pop { position: static; width: 100%; max-width: none; max-height: none; border: 0; border-radius: 0; box-shadow: none; overflow: hidden; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; transform: none; }
+.map-side .wgt-pop[hidden] { display: none; }
+.map-side .wgt-rows { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+@media (max-width: 900px) {
+  .panel-close { display: grid; }
+  .map-body { display: block; }
+  .map-side { display: block; height: auto; overflow: visible; }
+  .map-side .wgt-pop { position: fixed; z-index: 120; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; border-radius: 18px 18px 0 0; max-height: 86vh; display: flex; flex-direction: column; transform: translateY(102%); transition: transform .24s ease; }
+  .map-side .wgt-pop.is-open { transform: translateY(0); }
+  .map-side .wgt-pop[hidden] { display: none; }
 }
 </style>
 </head>
@@ -135,8 +158,12 @@
         <div class="kicker">Интерактивная карта</div>
         <h2>Выберите баррио</h2>
       </div>
-      <p class="section-lede">19 округов, 87 баррио. Балл «Для жизни» собирается из пяти критериев; веса можно менять в процессе и карта пересчитывается сразу.</p>
     </header>
+
+    <details class="map-help">
+      <summary>Инструкция — как пользоваться картой</summary>
+      <p>19 округов, 87 баррио. Балл «Для жизни» собирается из четырёх критериев — доход и занятость, сервисы, зелень и тишина. Кнопка <b>«Веса»</b> открывает четыре ползунка в правом рейле; легенда цветов тоже справа, карту они не перекрывают. Профиль «Баланс / Сервисы / Бюджет» меняет веса или порядок внутри цвета, а пунктирная граница отмечает баррио, чей цвет меняется при сдвиге весов на ±5 п.п. <b>Безопасность</b> — отдельный слой и дополнительная строка в карточке, в балл «Для жизни» она не входит. Слой «Зелень» — сырой балл Barriómetro 0–10; в «Для жизни» используется его процентиль. Слой «Затопление» показывает долю площади в зоне PATRICOVA T100+. Цена аренды в балл не входит: она задаёт только порядок внутри цвета в профиле «Бюджет».</p>
+    </details>
 
     <div class="map-shell">
       <div class="map-toolbar">
@@ -167,7 +194,6 @@
       <div class="map-body">
         <div class="map-canvas">
           <svg id="map-svg" role="img" aria-label="Карта баррио Валенсии"></svg>
-          <div class="map-legend" id="map-legend"></div>
           <div class="zoom-controls">
             <button type="button" aria-label="Приблизить">+</button>
             <button type="button" aria-label="Отдалить">−</button>
@@ -175,16 +201,9 @@
           </div>
           <p class="map-credit">© OpenStreetMap contributors · прототип</p>
         </div>
-        <aside class="panel" id="panel" aria-live="polite"></aside>
-      </div>
-    </div>
-
-    <p class="mock-note"><b>Прототип.</b> Данные и формулы — из <code>app.js</code>/<code>data.js</code>; веса, перераспределение и пересчёт карты работают по-настоящему. Поиск, слои и карточка-фото — упрощены для фокуса на весах.</p>
-  </section>
-  <div class="mock-tail" aria-hidden="true"></div>
-</main>
-
-<div class="wgt-backdrop" id="wgt-backdrop" hidden></div>
+        <div class="map-side">
+          <div class="map-legend" id="map-legend"></div>
+          <aside class="panel" id="panel" aria-live="polite"></aside>
 <div class="wgt-pop" id="wgt-pop" role="dialog" aria-modal="false" aria-labelledby="wgt-title" tabindex="-1" hidden>
   <div class="wgt-head">
     <div>
@@ -201,13 +220,25 @@
     <div class="stack" id="wgt-stack"></div>
     <b>100%</b>
   </div>
-  <p class="wgt-note">Балл, цвет, место и списки пересчитываются сразу. Порог «сервисы &lt; 2», соц.-экон. и зелёный гейты и штраф −2 остаются.</p>
+  <p class="wgt-note">Балл, цвет, место и списки пересчитываются сразу. Порог «сервисы &lt; 2», соц.-экон. и зелёный гейты и штраф −2 остаются. Безопасность — отдельно, в балл не входит.</p>
   <div class="wgt-foot">
     <button type="button" class="reset" id="wgt-reset">Сбросить к «Балансу»</button>
     <span class="grow"></span>
     <button type="button" class="ok" id="wgt-ok">Готово</button>
   </div>
 </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="mock-note"><b>Прототип.</b> Данные и формулы — из <code>app.js</code>/<code>data.js</code>; четыре критерия, веса, перераспределение и пересчёт карты работают по-настоящему. Легенда и панель весов живут в правом рейле; на 390 веса открываются нижним листом. Поиск, слои и карточка-фото — упрощены для фокуса на рейтинге.</p>
+  </section>
+  <div class="mock-tail" aria-hidden="true"></div>
+</main>
+
+<div class="panel-backdrop" id="panel-backdrop"></div>
+<div class="wgt-backdrop" id="wgt-backdrop" hidden></div>
+
 
 <script src="../../data.js"></script>
 <script src="../../parks.js"></script>
@@ -238,7 +269,7 @@ const DIST_BY_ID = new Map(DISTRICTS.map((d) => [d.id, d]));
 BARRIOS.forEach((b, i) => { b.num = i + 1; b.districtName = DIST_BY_ID.get(b.d)?.n || ''; });
 const CITY = D.city;
 
-const PARTS = ['safe', 'socio', 'serv', 'green', 'quiet'];
+const PARTS = ['socio', 'serv', 'green', 'quiet'];
 const PART = {
   safe:  { label: 'Безопасность', hint: 'опрос мэрии по округу', color: '#2f7d4f' },
   socio: { label: 'Доход и занятость', hint: 'доход, занятость, уязвимость', color: '#7fa7a3' },
@@ -337,11 +368,11 @@ PARKS.forEach((f) => {
   if (d) mk('path', { class: 'park-path', d, 'fill-rule': 'evenodd', fill: PARK_FILL[(f.properties && f.properties.kind) || 'other'] }, gParks);
 });
 BARRIOS.forEach((b) => {
-  b._el = mk('path', { class: 'barrio-path', d: b._path, 'fill-rule': 'evenodd', fill: '#f1e4cf' }, gBarrios);
+  b._el = mk('path', { class: 'barrio-path', 'data-id': b.id, d: b._path, 'fill-rule': 'evenodd', fill: '#f1e4cf' }, gBarrios);
   const fs = 5.4;
   b._label = mk('text', { class: 'map-label num', x: b._c[0], y: b._c[1], 'font-size': fs }, gLabels);
   b._label.textContent = b.num;
-  b._el.addEventListener('click', () => { selectedId = b.id; render(); });
+  b._el.addEventListener('click', () => { selectedId = b.id; render(); openMobilePanel(); });
 });
 DISTRICTS.forEach((d) => {
   const p = geomPath(d._geo);
@@ -430,8 +461,11 @@ const pctWeights = (w) => PARTS.map((k) => w[k] * 100);
 const label = () => custom ? 'Свой' : (PROFILES[profileKey]?.label || 'Баланс');
 const weightsLine = () => {
   const w = pctWeights(weights).map((v) => Math.round(v));
-  const base = `безопасность ${w[0]} %, доход и занятость ${w[1]} %, сервисы ${w[2]} %, зелень ${w[3]} %, тишина ${w[4]} %`;
-  return custom ? `свой набор (${base})${rentOrder ? '; порядок по цене' : ''}` : (rentOrder ? `веса как в «Балансе» (${base}); внутри цвета — дешевле выше` : base);
+  const base = `доход и занятость ${w[0]} %, сервисы ${w[1]} %, зелень ${w[2]} %, тишина ${w[3]} %`;
+  const safeNote = 'безопасность — отдельно, вне балла';
+  return custom
+    ? `${base}; ${safeNote}`
+    : (rentOrder ? `веса как в «Балансе» (${base}); внутри цвета — дешевле выше; ${safeNote}` : `${base}; ${safeNote}`);
 };
 
 /* ---------------- filter ---------------- */
@@ -479,7 +513,7 @@ function renderLegend() {
       ${['green', 'amber', 'red'].map((k) => `<span><i style="background:${LIFE[k].color}"></i>${LIFE[k].short} · ${c[k]}</span>`).join('')}
       ${c.na ? `<span><i style="background:#d8d0c2"></i>нет данных · ${c.na}</span>` : ''}
     </span>
-    <span style="display:block;margin-top:4px;color:var(--muted)">Цвет — место в рейтинге (терцили), не абсолютная оценка. Пунктирная граница — цвет на границе: меняется при сдвиге весов на ±5 п.п.</span>`;
+    <span style="display:block;margin-top:4px;color:var(--muted)">Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — отдельный слой и строка в карточке, в балл не входит. Пунктирная граница — цвет на границе: меняется при сдвиге весов на ±5 п.п.</span>`;
 }
 
 /* ---------------- map paints ---------------- */
@@ -512,15 +546,15 @@ function renderPanel() {
       <span class="lb-score">${n2(b.life_score)}<small>/10</small></span>
     </div>` : `<div class="life-banner life-na"><span class="lb-dot"></span><div class="lb-text"><span class="lb-kicker">Для жизни</span><b>Нет полного набора данных</b></div></div>`;
   const parts = b.life_parts ? barList([
-    ['Безопасность', b.life_parts.safe * 10, PART.safe.color, n1(b.life_parts.safe)],
     ['Доход и занятость', b.life_parts.socio * 10, PART.socio.color, n1(b.life_parts.socio)],
     ['Сервисы', b.life_parts.serv * 10, PART.serv.color, n1(b.life_parts.serv)],
     ['Зелень', b.life_parts.green * 10, PART.green.color, n1(b.life_parts.green)],
     ['Тишина', b.life_parts.quiet * 10, PART.quiet.color, n1(b.life_parts.quiet)],
+    ['Безопасность (опрос, округ) — вне балла', b.life_parts.safe * 10, PART.safe.color, n1(b.life_parts.safe)],
     ['Цена аренды — не влияет', b.life_parts.rent * 10, '#b9ae9d', n1(b.life_parts.rent)],
   ]) : '';
-  const note = `${custom ? 'Набор' : 'Профиль'} «${esc(label())}»: ${weightsLine()}. Компоненты — процентили 0–10 среди 83 баррио. Цвет — место в рейтинге (терцили), не абсолютная оценка.${b.life_penalty ? ' −2 балла: сервисы < 2/10.' : ''}${b.life_gate ? ' Соц.-экон. гейт: не может быть в верхней трети.' : ''}${b.life_green_gate ? ' Зелёный гейт: зелень < 2/10.' : ''}${b._unstable ? ' Цвет на границе: при ±5 п.п. меняется.' : ''}`;
-  $('#panel').innerHTML = `${photo}
+  const note = `${custom ? 'Набор' : 'Профиль'} «${esc(label())}»: ${weightsLine()}. Компоненты — процентили 0–10 среди 83 баррио. Цвет — место в рейтинге (терцили), не абсолютная оценка. Безопасность — отдельный слой и строка в карточке, в балл и цвет не входит.${b.life_penalty ? ' −2 балла: сервисы < 2/10.' : ''}${b.life_gate ? ' Соц.-экон. гейт: не может быть в верхней трети.' : ''}${b.life_green_gate ? ' Зелёный гейт: зелень < 2/10.' : ''}${b._unstable ? ' Цвет на границе: при ±5 п.п. меняется.' : ''}`;
+  $('#panel').innerHTML = `<button type="button" class="panel-close" aria-label="Закрыть карточку">×</button>${photo}
     <div class="panel-head">
       <div class="panel-kicker">Баррио ${b.num} · ${esc(b.districtName)}</div>
       <h2>${esc(b.n)}</h2>
@@ -543,8 +577,26 @@ function renderPanel() {
       ${rankList('Выше всего в рейтинге', top)}
       ${rankList('Ниже всего в рейтинге', bottom)}
     </div>`;
-  $$('#panel [data-jump]').forEach((btn) => btn.addEventListener('click', () => { selectedId = btn.dataset.jump; render(); }));
+  $$('#panel [data-jump]').forEach((btn) => btn.addEventListener('click', () => { selectedId = btn.dataset.jump; render(); openMobilePanel(); }));
+  const closeBtn = $('#panel .panel-close');
+  if (closeBtn) closeBtn.addEventListener('click', closePanel);
 }
+
+/* ---------------- mobile card sheet ---------------- */
+const panelBackdrop = $('#panel-backdrop');
+function openMobilePanel() {
+  if (window.innerWidth > 900) return;
+  $('#panel').classList.add('is-open');
+  document.body.classList.add('sheet-open');
+  if (panelBackdrop) panelBackdrop.classList.add('is-open');
+}
+function closePanel() {
+  $('#panel').classList.remove('is-open');
+  document.body.classList.remove('sheet-open');
+  if (panelBackdrop) panelBackdrop.classList.remove('is-open');
+}
+if (panelBackdrop) panelBackdrop.addEventListener('click', closePanel);
+window.addEventListener('resize', () => { if (window.innerWidth > 900) closePanel(); });
 
 /* ---------------- trigger update ---------------- */
 function updateTrigger() {
@@ -634,26 +686,16 @@ function onSlide(e) {
 function openPopover() {
   prevFocus = document.activeElement;
   prevScroll = window.scrollY;
+  const mobile = window.innerWidth <= 900;
   renderPopover();
   pop.hidden = false;
-  backdrop.hidden = false;
+  document.body.classList.add('weights-open');
+  backdrop.hidden = !mobile;
   requestAnimationFrame(() => {
     pop.classList.add('is-open');
-    backdrop.classList.add('is-open');
+    if (mobile) backdrop.classList.add('is-open');
   });
-  const trig = $('#wgt-trigger');
-  const r = trig.getBoundingClientRect();
-  if (window.innerWidth > 900) {
-    const width = pop.offsetWidth;
-    const left = Math.max(12, Math.min(window.innerWidth - width - 12, r.right - width));
-    const top = Math.min(window.innerHeight - pop.offsetHeight - 12, r.bottom + 8);
-    pop.style.left = `${left}px`;
-    pop.style.top = `${Math.max(12, top)}px`;
-  } else {
-    pop.style.left = '';
-    pop.style.top = '';
-  }
-  if (window.innerWidth <= 900) {
+  if (mobile) {
     const canvas = $('.map-canvas');
     if (canvas) {
       const y = canvas.getBoundingClientRect().top + window.scrollY - 66;
@@ -666,13 +708,14 @@ function openPopover() {
     document.body.classList.add('wgt-lock');
   }
   updateTrigger();
-  pop.setAttribute('aria-modal', String(window.innerWidth <= 900));
+  pop.setAttribute('aria-modal', String(mobile));
   pop.focus({ preventScroll: true });
 }
 function closePopover() {
   pop.classList.remove('is-open');
   backdrop.classList.remove('is-open');
   document.body.classList.remove('wgt-lock');
+  document.body.classList.remove('weights-open');
   $('#wgt-trigger')?.setAttribute('aria-expanded', 'false');
   setTimeout(() => { pop.hidden = true; backdrop.hidden = true; }, 180);
   if (window.innerWidth <= 900) {
@@ -692,19 +735,15 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hid
 document.addEventListener('click', (e) => {
   if (pop.hidden) return;
   if (!e.target.isConnected) return;
-  if (e.target.closest('#wgt-pop') || e.target.closest('#wgt-trigger')) return;
+  if (e.target.closest('#wgt-pop') || e.target.closest('#wgt-trigger') || e.target.closest('.map-side')) return;
   closePopover();
 });
 window.addEventListener('resize', () => {
   if (pop.hidden) return;
-  pop.setAttribute('aria-modal', String(window.innerWidth <= 900));
-  if (window.innerWidth > 900) {
-    const r = $('#wgt-trigger')?.getBoundingClientRect();
-    if (!r) return;
-    const width = pop.offsetWidth;
-    pop.style.left = `${Math.max(12, Math.min(window.innerWidth - width - 12, r.right - width))}px`;
-    pop.style.top = `${Math.max(12, Math.min(window.innerHeight - pop.offsetHeight - 12, r.bottom + 8))}px`;
-  } else { pop.style.left = ''; pop.style.top = ''; }
+  const mobile = window.innerWidth <= 900;
+  pop.setAttribute('aria-modal', String(mobile));
+  backdrop.hidden = !mobile;
+  backdrop.classList.toggle('is-open', mobile);
 });
 
 /* ---------------- init ---------------- */
@@ -734,7 +773,7 @@ if (barrio && BY_ID.has(barrio)) selectedId = barrio;
 const wParam = params.get('weights');
 if (wParam) {
   const nums = wParam.split(',').map(Number);
-  if (nums.length === 5 && nums.every((v) => Number.isFinite(v) && v >= 0) && Math.round(nums.reduce((a, b) => a + b, 0)) === 100) {
+  if (nums.length === 4 && nums.every((v) => Number.isFinite(v) && v >= 0) && Math.round(nums.reduce((a, b) => a + b, 0)) === 100) {
     const raw = {}; PARTS.forEach((k, i) => { raw[k] = nums[i]; });
     weights = normalise(raw); custom = true; rentOrder = false;
   }
