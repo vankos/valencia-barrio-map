@@ -1,0 +1,230 @@
+{
+  "project": "valencia-map",
+  "purpose": "Greenery source audit: current Barriometro metric and alternatives for a barrio-level green metric",
+  "author": "Datos",
+  "date": "2026-12-06",
+  "production_files_read_only": [
+    "data.js",
+    "app.js",
+    "index.html",
+    "styles.css",
+    "parks.js"
+  ],
+  "sources": [
+    {
+      "id": "barriometro",
+      "name": "Barriometro green score (current layer)",
+      "url": "https://www.barriometro.com/metodologia/",
+      "data_url": "https://www.barriometro.com/geo/valencia.json",
+      "legal_url": "https://www.barriometro.com/aviso-legal/",
+      "year": "2026-11-12",
+      "accessed": "2026-12-06",
+      "license": "Proprietary calculations; underlying OSM ODbL only; no open licence for the compiled 0-10 scores",
+      "granularity": "barrio; 83/87 scored; 67 full ficha; census-section inputs",
+      "coverage_87": "83/87; nulls: Benifaraig, Mauella, Les Cases de Barcena, El Saler",
+      "update": "monthly checks; 83/83 barrio values (k='b') match data.js on 2026-12-06; 4 district ids collide with barrio ids (join trap)",
+      "effort": "zero (already in data.js) but not reproducible",
+      "barrio_score": false,
+      "notes": "Published formula: park m2 per resident + straight-line distance from census-section centroids to a park >1 ha; 0-10 is a within-city rank. Access + per-capita, not area share. OSM tag filter, park assignment rule, sub-indicator weights and licence are unpublished. Turia is counted as a park where assigned to the barrio; Albufera is a nature reserve and is not counted by the observed park+garden proxy (inferred; the source does not publish tags). The 106-feature JSON has 87 barrios (k='b') + 19 districts (k='d'); 4 district ids collide with barrios, so join on k='b'. Label '2025' is unsupported by the page date (2026-11-12), not because of drift.",
+      "park_garden_inference": "cannot confirm from the source; it is silent on OSM tags. Mapa's park+garden proxy fits the published score at Spearman rho=0.901 (inference, not a source statement)"
+    },
+    {
+      "id": "osm-parks",
+      "name": "OpenStreetMap green polygons via parks.js",
+      "url": "https://www.openstreetmap.org/copyright",
+      "overpass_url": "https://overpass-api.de/api/interpreter",
+      "local_file": "parks.js",
+      "year": "build 2026-11-29",
+      "accessed": "2026-12-06",
+      "license": "ODbL 1.0",
+      "granularity": "polygons; 6441 features; min 200 m2; leisure=park|garden|nature_reserve|recreation_ground; landuse=grass|meadow|forest|village_green|recreation_ground; natural=wood|scrub|heath|grassland",
+      "coverage_87": "87/87 in bbox; 86/87 with at least one polygon by centroid (Mauella none)",
+      "update": "continuous; rebuild annually",
+      "effort": "low (already built)",
+      "barrio_score": true,
+      "notes": "Covers parks, gardens, grass, meadow, forest, scrub, wood, nature reserves. Misses street trees, canopy, private gardens/huerta, cemeteries/golf, patches <200 m2, quality/access. Albufera is kind=other (127.5 km2) plus a nested 27.7 km2 other polygon; union/dissolve needed to avoid double counting."
+    },
+    {
+      "id": "valencia-espacios-verdes",
+      "name": "Valencia official Espacios Verdes (green space inventory)",
+      "url": "https://opendata.vlci.valencia.es/dataset/espais-verds-espacios-verdes",
+      "mapserver_url": "https://geoportal.valencia.es/server/rest/services/OPENDATA/MedioAmbiente/MapServer/8",
+      "year": "2026 (metadata modified 2026-11-24)",
+      "accessed": "2026-12-06",
+      "license": "CC BY 4.0",
+      "granularity": "polygons; 807 records; fields barrio, tipologia, sup_total_vegetacion, sup_cesped, sup_cultivo, sup_sin_vegetacion, etc.; city",
+      "coverage_87": "barrio-tagged; 807 polygons; exact 87/87 join requires normalisation of dirty names (SANT PAU vs 44 - SANT PAU, CIUTAT FALLERA newline, PALMAR, CAUCE DEL TURIA); geometry download not verified",
+      "update": "frequent (2026-11-24; cadence not stated)",
+      "effort": "medium (download, normalise barrio names, clip)",
+      "barrio_score": true,
+      "notes": "Best official area/vegetation-share source. Municipal green/garden inventory; natural/protected areas (Albufera) are not its object (unverified); the Turia is a separate 'CAUCE DEL TURIA' unit. No access distance. The MapServer host was unreachable directly from this environment; counts obtained via proxy."
+    },
+    {
+      "id": "valencia-arbolado",
+      "name": "Valencia official Arbolado (tree inventory)",
+      "url": "https://opendata.vlci.valencia.es/dataset/arbratge-arbolado",
+      "mapserver_url": "https://geoportal.valencia.es/server/rest/services/OPENDATA/MedioAmbiente/MapServer/151",
+      "year": "2026 (metadata 2026-10-14)",
+      "accessed": "2026-12-06",
+      "license": "CC BY 4.0",
+      "granularity": "points; 118454 records; fields barrio, distrito, species, protection",
+      "coverage_87": "urban barrios with trees; some barrio=null; not a forest inventory; point-only",
+      "update": "periodic (metadata 2026-10-14; cadence not stated)",
+      "effort": "medium",
+      "barrio_score": false,
+      "notes": "Cannot measure green area alone; useful for tree density and species diversity. Missing canopy area, grass/shrubs, natural areas, private trees."
+    },
+    {
+      "id": "sentinel2-ndvi",
+      "name": "Sentinel-2 NDVI (Copernicus)",
+      "url": "https://dataspace.copernicus.eu/",
+      "mission_url": "https://sentiwiki.copernicus.eu/web/s2-mission",
+      "legal_url": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+      "year": "2015-present; L2A systematic since 2018-12-13; use 2025-2026",
+      "accessed": "2026-12-06",
+      "license": "Copernicus Sentinel Data Legal Notice: free, full, open; attribution 'Copernicus Sentinel data [Year]'; no warranty",
+      "granularity": "raster; 10 m (B4/B8); 5-day revisit; 290 km swath; NDVI",
+      "coverage_87": "87/87 incl. Albufera; water/no-data in lagoon; clouds/shadows",
+      "update": "5 days; monthly/summer composites",
+      "effort": "high (download, cloud mask, composite, zonal stats; Python/rasterio or openEO; GBs)",
+      "barrio_score": true,
+      "notes": "Measures vegetation greenness, not public green space/access/quality. 10 m mixed pixels; seasonality; Albufera rice/marsh inflate. Later upgrade; no NDVI values computed here."
+    },
+    {
+      "id": "urban-atlas-2018",
+      "name": "Copernicus Urban Atlas 2018",
+      "url": "https://land.copernicus.eu/en/products/urban-atlas/urban-atlas-2018",
+      "archived_url": "https://web.archive.org/web/20240926125224/https://land.copernicus.eu/en/products/urban-atlas/urban-atlas-2018",
+      "data_policy_url": "https://land.copernicus.eu/en/data-policy",
+      "doi": "https://doi.org/10.2909/fb4dffa1-6ceb-4cc0-8372-1ed354c285e6",
+      "year": "2018 (temporal extent 2017-2019; 6-yearly)",
+      "accessed": "2026-12-06",
+      "license": "Copernicus CLMS data policy: free, full, open; attribution 'European Union's Copernicus Land Monitoring Service information' (not CC BY)",
+      "granularity": "land use/cover polygons; 17 urban classes MMU 0.25 ha; 10 rural classes MMU 1 ha; 788 FUAs",
+      "coverage_87": "87/87 (Valencia FUA); small parks <0.25 ha missing; 2018 vintage",
+      "update": "6-yearly",
+      "effort": "medium",
+      "barrio_score": true,
+      "notes": "Coarse area share; missing small barrio parks, recent changes, street trees, access/quality. Not suitable alone for small-plaza barrios. CLMS site returned 503 on 2026-12-06; facts read from archived 2024 page."
+    },
+    {
+      "id": "padro-barris-2025",
+      "name": "Ajuntament de Valencia Padro per barris",
+      "url": "https://www.valencia.es/estadistica/inf_dtba/2026/Barrios2026.zip",
+      "year": "01/01/2025 (file published 2026)",
+      "accessed": "2026-12-06",
+      "license": "Municipal statistical data; reuse terms not explicit on the file (unverified); city open-data portal uses CC BY 4.0",
+      "granularity": "barrio; 88 xlsx (87 populated + 1 empty Port); sum 844424",
+      "coverage_87": "87/87; all pop2025_off > 0",
+      "update": "annual; 2026 barrio expected 2027",
+      "effort": "low (already in data.js)",
+      "barrio_score": false,
+      "notes": "Use as the population denominator. The project's pop2025_off comes from this municipal padro, not directly from INE's Padron continuo. Barriometro's population differs for outliers (Poble Nou 5.02x, El Palmar 3.72x, Beniferri 1.88x)."
+    },
+    {
+      "id": "city-population-2026",
+      "name": "Valencia city population, Ultimos datos",
+      "url": "https://www.valencia.es/cas/estadistica/ultimos-datos",
+      "year": "01/01/2026",
+      "accessed": "2026-12-06",
+      "license": "Municipal data; attribution to Ajuntament de Valencia; reuse terms not explicit (unverified)",
+      "granularity": "city",
+      "coverage_87": "city only",
+      "update": "annual",
+      "effort": "low",
+      "barrio_score": false,
+      "notes": "858178 at 01/01/2026. City-level context only; do not use as barrio per-capita denominator."
+    },
+    {
+      "id": "zonas-verdes-planificacion",
+      "name": "Valencia Zonas Verdes (Planificacion)",
+      "url": "https://opendata.vlci.valencia.es/dataset/zonas-verdes",
+      "year": "2026-09-29",
+      "accessed": "2026-12-06",
+      "license": "CC BY 4.0",
+      "granularity": "polygons; 1474 records; 7.918 km2; 52 urban parks, 1190 gardens, 38 road/transit; no barrio field; monthly m2zv_* columns",
+      "coverage_87": "city-wide; can be intersected, but not published per barrio",
+      "update": "monthly? (metadata 2026-09-29)",
+      "effort": "medium",
+      "barrio_score": false,
+      "notes": "Planning layer, not current maintained green; city-level by design. Cross-check only."
+    },
+    {
+      "id": "gva-infraestructura-verde",
+      "name": "Generalitat Valenciana Infraestructura Verde",
+      "url": "https://mediambient.gva.es/es/web/planificacion-territorial-e-infraestructura-verde/infraestructura-verde",
+      "visor_url": "https://visor.gva.es/visor/?capasids=Infraestructura_Verde",
+      "year": "regional plan; dataset date not stated (unverified)",
+      "accessed": "2026-12-06",
+      "license": "Not stated (unverified)",
+      "granularity": "regional planning areas/corridors",
+      "coverage_87": "none at barrio",
+      "update": "unknown",
+      "effort": "high",
+      "barrio_score": false,
+      "notes": "City/regional only; cannot be used per barrio."
+    }
+  ],
+  "checks": {
+    "barriometro_values_total": 83,
+    "barriometro_nulls": [
+      "Benifaraig",
+      "Mauella",
+      "Les Cases de Barcena",
+      "El Saler"
+    ],
+    "datajs_vs_live_2026_12_06": {
+      "features": 106,
+      "barrios": 87,
+      "districts": 19,
+      "matched": 83,
+      "changed": {},
+      "nulls": 4,
+      "join": "filter k='b'; 4 district ids collide with barrio ids: benimaclet, campanar, patraix, benicalap",
+      "colliding_ids_barrio_vs_district_verde": {
+        "benimaclet": [2.1, 0.6],
+        "campanar": [8.0, 9.4],
+        "patraix": [6.2, 5.0],
+        "benicalap": [4.5, 5.3]
+      }
+    },
+    "osm_parks": {
+      "features": 6441,
+      "build_date": "2026-11-29",
+      "min_area_m2": 200,
+      "kinds": {
+        "park": 841,
+        "garden": 838,
+        "grass": 3260,
+        "scrub": 1031,
+        "forest": 72,
+        "meadow": 39,
+        "wood": 9,
+        "other": 351
+      },
+      "barrios_with_at_least_one_polygon_by_centroid": 86,
+      "barrios_with_none": ["Mauella"],
+      "albufera_km2": 127.5,
+      "albufera_nested_other_km2": 27.7
+    },
+    "official_espacios_verdes": {
+      "polygons": 807,
+      "license": "CC BY 4.0",
+      "modified": "2026-11-24"
+    },
+    "official_arbolado": {
+      "points": 118454,
+      "license": "CC BY 4.0",
+      "modified": "2026-10-14"
+    },
+    "population": {
+      "barrio_2025_sum": 844424,
+      "city_2026": 858178,
+      "xlsx_files": 88,
+      "populated_barrio_files": 87,
+      "empty_placeholder": "Distrito_11_Barrio_0.xlsx (Port; no results)",
+      "barriometro_median_ratio_vs_padro": 0.985,
+      "ratio_n": 83
+    }
+  }
+}

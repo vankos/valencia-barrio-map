@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аудит зелени Валенсии: аномалия Barriometro и новая метрика</title>
+<style>
+  :root{
+    --ink:#1d2721; --muted:#65736a; --line:#dde5dc; --bg:#f5f7f2; --card:#ffffff;
+    --green:#2f7d4f; --green-soft:#e3f1e7; --amber:#a86b12; --amber-soft:#f8edd8;
+    --red:#b23b3b; --red-soft:#fae5e3; --blue:#2c5f8a; --blue-soft:#e4eef7;
+  }
+  *{box-sizing:border-box}
+  html,body{max-width:100%;overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  h1,.lede,.badge,.tag{overflow-wrap:anywhere}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 20px 64px}
+  header{padding:8px 0 22px;border-bottom:1px solid var(--line)}
+  .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  h1{font-size:clamp(26px,4vw,44px);line-height:1.12;margin:10px 0 12px;letter-spacing:-.02em}
+  .lede{max-width:860px;color:#3d4a42;font-size:17px;margin:0}
+  .badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .badge{font-size:12px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted)}
+  h2{font-size:22px;margin:34px 0 8px;letter-spacing:-.01em}
+  h3{font-size:16px;margin:24px 0 8px}
+  p{margin:10px 0}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:24px 0 8px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px}
+  .kpi .v{font-size:26px;font-weight:750;letter-spacing:-.02em;line-height:1.1}
+  .kpi .l{font-size:13px;color:var(--muted);margin-top:6px}
+  .kpi .s{font-size:12px;color:var(--muted);margin-top:8px}
+  .table-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;margin:12px 0}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:760px}
+  th,td{padding:9px 11px;border-bottom:1px solid #edf1ea;text-align:right;vertical-align:top;white-space:nowrap}
+  th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:#fbfcf9;position:sticky;top:0;z-index:1}
+  th:first-child,td:first-child{text-align:left}
+  tbody tr:hover{background:#f8faf5}
+  tbody tr:last-child td{border-bottom:0}
+  .name{font-weight:650}
+  .sub{display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:2px}
+  #examples{min-width:900px}
+  #examples th,#examples td{padding:8px 9px;font-size:12.8px}
+  #examples td:first-child{white-space:normal;max-width:168px}
+  #examples td:nth-child(7){white-space:normal;min-width:112px}
+  .num{font-variant-numeric:tabular-nums}
+  .bar{height:5px;background:#edf1ea;border-radius:999px;margin-top:5px;overflow:hidden;min-width:62px}
+  .bar i{display:block;height:100%;background:var(--green);border-radius:999px}
+  .pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11.5px;font-weight:650;border:1px solid transparent}
+  .pill.red{background:var(--red-soft);color:var(--red);border-color:#f0c9c5}
+  .pill.amber{background:var(--amber-soft);color:var(--amber);border-color:#ecd7ae}
+  .pill.green{background:var(--green-soft);color:var(--green);border-color:#c4e0cd}
+  .pill.blue{background:var(--blue-soft);color:var(--blue);border-color:#c8dcef}
+  .up{color:var(--green);font-weight:700}
+  .down{color:var(--red);font-weight:700}
+  .note{font-size:13px;color:var(--muted);max-width:900px}
+  .callout{background:var(--card);border-left:4px solid var(--green);border-radius:0 12px 12px 0;padding:14px 16px;margin:14px 0;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .callout b{color:var(--ink)}
+  .grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;align-items:start}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr}}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+  input[type=search]{font:inherit;font-size:14px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:240px}
+  .muted{color:var(--muted)}
+  .small{font-size:12.5px}
+  .formula{background:#fbfcf9;border:1px dashed #cfd9cd;border-radius:10px;padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px;overflow-x:auto}
+  footer{margin-top:38px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+  a{color:var(--blue)}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:#eef2ea;color:#4f5d53;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">valencia-map · аудит зелени · 06.12.2026</div>
+  <h1>Аномалия Barriometro: 100% зелени вокруг — и балл 0,1</h1>
+  <p class="lede">Картографический пересчёт 87 баррио по полигонам OSM: сколько зелени реально внутри границы, сколько на жителя, как далеко до парка ≥1 га — и почему сырой балл Barriometro этого не видит. Все числа воспроизводит скрипт <span class="tag">docs/greenery/tools/green-audit.js</span>.</p>
+  <div class="badges">
+    <span class="badge">OSM · ODbL 1.0 · сборка 29.11.2026</span>
+    <span class="badge">Barriometro · 2025 · методика 2026</span>
+    <span class="badge">Ajuntament, население 2025 · 844 424</span>
+    <span class="badge">87 баррио · 6 441 полигон</span>
+  </div>
+</header>
+
+<section class="kpis" id="kpis"></section>
+
+<section>
+  <h2>Пять баррио: что показывает каждый показатель</h2>
+  <p>Два баррио у Турии с низким сырым баллом, два зелёных южных баррио внутри Альбуферы и один застроенный центр с высоким баллом. «Турия» и «Альбуфера» определены по полигонам, а не по названиям: пересечение или общая граница.</p>
+  <div class="table-wrap">
+    <table id="examples">
+      <thead><tr>
+        <th>Баррио</th><th>Barriometro<br>0–10</th><th>OSM зелень<br>%</th><th>м²/чел<br>вся зелень</th><th>Население /<br>площадь</th><th>Доступ, м<br>центр / граница</th><th>Турия / Альбуфера</th><th>Новая<br>метрика</th><th>Ранг<br>было → стало</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note">Площадь — площадь полигона OSM (не официальная `surface_ha`; см. ограничения ниже). «Доступ: граница» — минимальное расстояние от полигона баррио до зелёного полигона ≥1 га; 0 означает, что баррио касается парка или содержит его. «Новая метрика» — композит 0,6 × доля + 0,4 × доступ, формула ниже.</p>
+</section>
+
+<section>
+  <h2>Почему так вышло</h2>
+  <div class="callout">
+    <b>Корень аномалии — не население и не «ранг», а определение парка.</b> Barriometro ранжирует по двум компонентам: м² парка на жителя и расстояние от центроида цензовой секции до парка &gt;1 га. Лучше всего сырой балл воспроизводит слой <b>park+garden</b> (ρ Спирмена <b id="proxy-rho">0,90</b>), а не вся зелень OSM (<b id="proxy-all">0,54</b>): Альбуфера — это <span class="tag">leisure=nature_reserve</span>, она не попадает в park+garden. Поэтому Эль-Пальмар с 100% зелени вокруг получает 0,2.
+  </div>
+  <div class="grid2">
+    <div class="table-wrap">
+      <table id="corr">
+        <thead><tr><th>Показатель</th><th>Pearson</th><th>Spearman</th><th>n</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div>
+      <p class="small"><b>Что это значит по отдельности.</b> Сырой балл почти не связан с населением (ρ = 0,10) и плотностью (−0,16), слабо — со всей зеленью OSM (ρ = 0,52) и сильно — с park+garden (ρ = 0,77). Расстояние до парка ≥1 га тоже работает (ρ = −0,70), но после контроля доли park+garden вклад расстояния падает до −0,41, а доля остаётся 0,65. Это не «зелёный центр против зелёной окраины», а «парк на границе баррио против природного парка за его границей».</p>
+      <p class="small"><b>Турия.</b> 21 баррио касается Турии или содержит её; средний сырой балл 6,72, медиана 7,0. Турия действительно награждается — но только та её часть, которая попала внутрь полигона баррио. Ла-Петшина содержит 4,2 га Турии (12% площади), но получает 3,9: 3,86 м²/чел и 367 м от центроида. Арранкапинс касается Турии, но содержит лишь 0,017 га — 2,6.</p>
+      <p class="small"><b>Альбуфера.</b> 5 баррио содержат её полигон; 4 из них имеют сырой балл (0,1–0,9) при 97–100% OSM-зелени. Это 5 743,5 га — 41,9% площади всех 87 баррио. Вся зелень города — 6 396 га, из них Альбуфера 5 743,5 га, остальное 652,5 га (4,8%).</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Альтернативы</h2>
+  <p>Три метрики на тех же данных; охват — 87 баррио, если не указано иное. Значения для пяти баррио — в порядке таблицы выше.</p>
+  <div class="table-wrap">
+    <table id="alts">
+      <thead><tr><th>Метрика</th><th>Формула</th><th>Охват</th><th>Медиана / &lt;2 / =10</th><th>Ла-Петшина · Арранкапинс · Эль-Пальмар · Эль-Перельонет · Ла-Сеу</th><th>Плюсы и минусы</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note">Четвёртая, чувствительная: urban-композит — та же формула, но доля считается без <span class="tag">nature_reserve</span> (Альбуфера не даёт «зелёной площади», только доступ). Она даёт Эль-Пальмару 4,3, Эль-Перельонету 3,9, Пиндо 6,1: аномалия тоже исчезает, но вода и деревня внутри полигона заповедника больше не считаются газоном.</p>
+</section>
+
+<section>
+  <h2>Рекомендация</h2>
+  <div class="callout">
+    <b>Показывать две части и считать по ним один балл.</b>
+  </div>
+  <div class="formula">green_cover = 10 × min(1, OSM_green_share / 0.25)<br>access      = 10 × max(0, 1 − distance_to_≥1ha_green / 500)<br><b>green_new   = 0.6 × green_cover + 0.4 × access</b></div>
+  <p>Для карты и индекса «Для жизни» — `green_new`; в карточке баррио показывать обе части отдельно: «зелёный покров 18%» и «до парка 240 м». Barriometro оставить как историческую кросс-проверку (`det.notas.verde` → `verde_barriometro`), не удаляя поле. Порог 25% — насыщение: выше него баррио уже очень зелёный; 500 м — пешая доступность. Обе границы — параметры, а не истина; в скрипте они меняются одной строкой.</p>
+  <div class="grid2">
+    <div class="table-wrap">
+      <table id="effect">
+        <thead><tr><th>Баррио</th><th>Было</th><th>Стало</th><th>Ранг</th><th>Гейт &lt;2/10</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div>
+      <p class="small"><b>Эффект на 87.</b> Верхняя десятка: входят Бениферри, Эль-Пальмар, Эль-Перельонет, Пиндо, Сант-Пау; выходят Сьютат-де-лес-Артс, На-Ровелья, Ла-Карраска, Ла-Сеу, Ла-Шереа. Нижняя десятка: уходят Эль-Пальмар, Эль-Перельонет, Пиндо, Эль-Кастельяр, Ла-Креу-Коберта, Ла-Торре, Л'Орт-де-Сенабре; входят Борбото, Карпеса, Эль-Меркат, Ла-Льюм, Ла-Креу-дель-Грау, Ками-Фондо, Эль-Кальвари.</p>
+      <p class="small"><b>Индекс «Для жизни».</b> Процентиль новой метрики вместо сырого Barriometro: 16 → 17 баррио проходят гейт &lt;2/10 (11 входят, 10 выходят), 4 баррио входят в верхнюю треть (Ла-Петшина, Морведре, Жауме-Роиг, Арранкапинс), 4 выходят (Эль-Пилар, Ла-Рокета, Патрайш, Бенимамет). 16 смен цвета; корреляция старого и нового life score 0,946. Это заметная, но не разрушительная замена.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Все 87 баррио</h2>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Поиск: баррио или код...">
+    <span class="muted small" id="count"></span>
+    <span class="muted small">Клик по заголовку — сортировка. 4 баррио без Barriometro оставлены с прочерком в сыром балле и ранге.</span>
+  </div>
+  <div class="table-wrap">
+    <table id="all">
+      <thead><tr>
+        <th data-sort="n">Баррио</th><th data-sort="raw">Barriometro</th><th data-sort="share">Зелень, %</th><th data-sort="shareUrban">Без заповедника, %</th><th data-sort="m2">м²/чел</th><th data-sort="m2Park">м²/чел park+garden</th><th data-sort="pop">Население</th><th data-sort="density">Плотность</th><th data-sort="geomHa">Площадь, га</th><th data-sort="dist">До ≥1 га, м</th><th data-sort="metric">Новая</th><th data-sort="rankCurrent">Ранг был</th><th data-sort="rankProposed">Ранг стал</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <p><b>Источники.</b> Границы и зелёные полигоны — OpenStreetMap, © участники OSM, ODbL 1.0, выгрузка Overpass 29.11.2026 (`parks.js`, 6 441 объект, минимум 200 м²). Сырой балл — Barriometro, 2025, методика: «zonas verdes (metros de parque por vecino y distancia a un parque de más de 1 ha)», расстояния от центров цензовых секций, <a href="https://www.barriometro.com/metodologia/">barriometro.com/metodologia</a> (доступ 06.12.2026); уровень баррио, 83 из 87. Население — Ajuntament de València, Padró per barris, 01.01.2025, баррио (в data.js `pop2025_off`); город 858 178 на 01.01.2026 — тот же портал.</p>
+  <p><b>Метод.</b> Пересечение полигонов построчной развёрткой: шаг 1 м по y, точное пересечение интервалов по x; Polygon/MultiPolygon/GeometryCollection, дыры, объединение перекрывающихся зелёных полигонов (без двойного счёта). Площадь баррио — шнуровка в локальной равновеликой проекции (lat0 39,47° с.ш.); расхождение развёртки и шнуровки 0,0001%. Скрипт: <span class="tag">node docs/greenery/tools/green-audit.js</span>; данные: <span class="tag">docs/greenery/anomaly-data.js</span>. Страница работает офлайн, без CDN.</p>
+  <p><b>Ограничения.</b> Полигон Альбуферы покрывает баррио целиком, включая деревню и воду лагуны: 100% — это «зелёное/открытое пространство», а не листва. У Эль-Грау полигон OSM 665,6 га против официальных 71,6 га (порт/море); без него сумма площадей сходится с `surface_ha` на +0,6%. Определение park+garden у Barriometro восстановлено статистически (ρ = 0,90), а не по коду; это вывод, а не опубликованный фильтр. NDVI не использовался — данных нет, ничего не выдумываем.</p>
+</footer>
+</div>
+
+<script src="anomaly-data.js"></script>
+<script>
+(function(){
+  const D = window.GREEN_AUDIT_DATA;
+  if (!D) { document.body.insertAdjacentHTML('afterbegin','<p style="padding:20px;color:#b23b3b">Не найден anomaly-data.js рядом с anomaly.html.</p>'); return; }
+  const B = D.barrios, M = D.meta, byId = new Map(B.map(b => [b.id, b]));
+  const nf = new Intl.NumberFormat('ru-RU');
+  const fmt = (v, d = 1) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? '—' : new Intl.NumberFormat('ru-RU', {minimumFractionDigits: d, maximumFractionDigits: d}).format(v);
+  const int = v => (v === null || v === undefined) ? '—' : nf.format(Math.round(v));
+  const m2f = v => (v === null || v === undefined) ? '—' : v < 10 ? fmt(v, 2) : v < 100 ? fmt(v, 1) : int(v);
+  const rankFmt = v => v == null ? '—' : Number.isInteger(Number(v)) ? String(v) : fmt(v, 1);
+  const scoreClass = v => v == null ? '' : v < 2 ? 'red' : v < 5 ? 'amber' : 'green';
+  const scorePill = v => v == null ? '<span class="muted">—</span>' : `<span class="pill ${scoreClass(v)}">${fmt(v, 1)}</span><div class="bar"><i style="width:${Math.max(0, Math.min(100, v * 10))}%;background:${v < 2 ? 'var(--red)' : v < 5 ? 'var(--amber)' : 'var(--green)'}"></i></div>`;
+  const rankText = b => {
+    if (b.rankCurrent == null || b.rankProposed == null) return '<span class="muted">—</span>';
+    const d = b.rankDelta;
+    const cls = d > 0 ? 'up' : d < 0 ? 'down' : 'muted';
+    const sign = d > 0 ? '+' : '';
+    return `${rankFmt(b.rankCurrent)} → <b>${rankFmt(b.rankProposed)}</b> <span class="${cls}">(${sign}${rankFmt(d)})</span>`;
+  };
+  const turiaText = b => {
+    const parts = [];
+    if (b.turia.insideHa > 0) parts.push(`Турия ${fmt(b.turia.insideHa, 2)} га`);
+    if (b.turia.boundaryDistM != null && b.turia.insideHa === 0 && b.turia.boundaryDistM < 10) parts.push('у границы Турии');
+    if (b.albufera.insideHa > 0) parts.push(`Альбуфера ${int(b.albufera.insideHa)} га`);
+    if (!parts.length) parts.push('<span class="muted">нет</span>');
+    return parts.join('<br>');
+  };
+
+  const corr = key => M.correlations.find(c => c.key === key) || {};
+  const shareAll = corr('shareAll'), sharePG = corr('shareParkGarden'), m2PG = corr('m2ParkGarden');
+  const proxPG = M.proxies.find(p => p.layer === 'parkGarden') || {};
+  const proxAll = M.proxies.find(p => p.layer === 'all') || {};
+  const ge = M.gateEffect, v = M.validation;
+
+  const kpis = [
+    ['0,1–0,9', 'сырой балл 4 баррио Альбуферы', 'при 97–100% OSM-зелени вокруг', 'red'],
+    [fmt(shareAll.spearman, 2), 'Spearman: балл ↔ вся зелень OSM', 'слабая связь; аномалия видна', 'amber'],
+    [fmt(sharePG.spearman, 2), 'Spearman: балл ↔ park+garden', 'Barriometro считает парки, не природные парки', 'green'],
+    [fmt(v.albuferaInsideBarriosHa, 1) + ' га', 'Альбуфера внутри 5 баррио', '41,9% площади города; 4 баррио — внизу рейтинга', 'blue'],
+    [ge.oldGateCount + ' → ' + ge.newGateCount, 'гейт зелени <2/10', `${ge.topEnter.length} входа в верхнюю треть, ${ge.topLeave.length} выхода`, 'green']
+  ];
+  document.getElementById('kpis').innerHTML = kpis.map(([val, label, sub, tone]) =>
+    `<div class="kpi"><div class="v" style="color:var(--${tone})">${val}</div><div class="l">${label}</div><div class="s">${sub}</div></div>`).join('');
+
+  const exBody = document.querySelector('#examples tbody');
+  exBody.innerHTML = M.exampleSet.map(({id, role}) => {
+    const b = byId.get(id);
+    return `<tr>
+      <td><span class="name">${b.n}</span><span class="sub">${role}</span></td>
+      <td>${scorePill(b.raw)}</td>
+      <td class="num">${fmt(b.sharePct, 1)}</td>
+      <td class="num">${m2f(b.m2)}</td>
+      <td class="num">${int(b.pop)}<span class="sub">${fmt(b.geomHa, 1)} га</span></td>
+      <td class="num">${int(b.dist1ha)} / ${int(b.dist1haBoundary)}</td>
+      <td>${turiaText(b)}</td>
+      <td>${scorePill(b.metric)}</td>
+      <td class="num">${rankText(b)}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('proxy-rho').textContent = fmt(proxPG.spearman, 2);
+  document.getElementById('proxy-all').textContent = fmt(proxAll.spearman, 2);
+
+  const corrKeys = [
+    ['shareAll', 'Доля всей зелени OSM'],
+    ['shareNoOther', 'Доля зелени без заповедников'],
+    ['shareParkGarden', 'Доля park+garden'],
+    ['sharePark', 'Доля park'],
+    ['m2All', 'м²/чел всей зелени'],
+    ['m2ParkGarden', 'м²/чел park+garden'],
+    ['m2Park', 'м²/чел park'],
+    ['pop', 'Население'],
+    ['density', 'Плотность'],
+    ['distParkGarden', 'Расстояние до park+garden ≥1 га'],
+    ['distAll', 'Расстояние до любой зелени ≥1 га'],
+    ['boundaryParkGarden', 'Расстояние по границе до park+garden']
+  ];
+  document.querySelector('#corr tbody').innerHTML = corrKeys.map(([key, label]) => {
+    const c = corr(key);
+    const tone = (x) => x == null ? '' : Math.abs(x) >= .65 ? 'green' : Math.abs(x) >= .35 ? 'amber' : 'red';
+    return `<tr><td>${label}</td><td class="num"><span class="pill ${tone(c.pearson)}">${fmt(c.pearson, 3)}</span></td><td class="num"><span class="pill ${tone(c.spearman)}">${fmt(c.spearman, 3)}</span></td><td class="num">${c.n || '—'}</td></tr>`;
+  }).join('');
+
+  const altRows = [
+    {key:'sharePct', formula:'процентиль доли всей зелени OSM, 0–10', plus:'физическая доля, охват 87, не зависит от населения', minus:'игнорирует доступ; Арранкапинс 1,3 при границе с Турией'},
+    {key:'m2Pct', formula:'процентиль м²/чел всей зелени, 0–10', plus:'учитывает население, охват 87', minus:'знаменатель: сельские лидеры; Арранкапинс 1,0, Ла-Петшина 4,0'},
+    {key:'composite', formula:'0,6 × min(1; доля/0,25) + 0,4 × max(0; 1−d/500)', plus:'рекомендуется: площадь + доступ, охват 87, аномалия исчезает', minus:'кап 25% даёт 9 значений 10; доступ бинарен для 55 баррио'},
+    {key:'compositeUrban', formula:'то же, доля без nature_reserve', plus:'не считает воду/деревню заповедника газоном', minus:'Эль-Пальмар 4,3: природа только через доступ'}
+  ];
+  document.querySelector('#alts tbody').innerHTML = altRows.map(r => {
+    const def = M.metricDefs.find(m => m.key === r.key);
+    const vals = M.exampleSet.map(({id}) => fmt(byId.get(id).metrics[r.key], 2)).join(' · ');
+    return `<tr><td><b>${r.key}</b></td><td style="white-space:normal;max-width:260px">${r.formula}</td><td class="num">${def.stats.n}</td><td class="num">${fmt(def.stats.median, 2)} / ${def.stats.below2} / ${def.stats.at10}</td><td class="num">${vals}</td><td style="white-space:normal;max-width:300px"><span class="up">+</span> ${r.plus}<br><span class="down">−</span> ${r.minus}</td></tr>`;
+  }).join('');
+
+  document.querySelector('#effect tbody').innerHTML = M.exampleSet.map(({id}) => {
+    const b = byId.get(id);
+    const oldGate = b.lifeGreen != null && b.lifeGreen < 2;
+    const newGate = b.percentiles && b.percentiles.composite != null && b.percentiles.composite < 2;
+    const gate = oldGate === newGate ? (newGate ? '<span class="pill red">да / да</span>' : '<span class="pill green">нет / нет</span>') : (newGate ? '<span class="pill amber">нет → да</span>' : '<span class="pill blue">да → нет</span>');
+    return `<tr><td><b>${b.n}</b></td><td class="num">${fmt(b.raw, 1)}</td><td class="num">${fmt(b.metric, 2)}</td><td class="num">${rankFmt(b.rankCurrent)} → ${rankFmt(b.rankProposed)}</td><td>${gate}</td></tr>`;
+  }).join('');
+
+  const allBody = document.querySelector('#all tbody');
+  let rows = [...B];
+  let sortKey = 'n', sortDir = 1;
+  const val = (b, k) => {
+    if (k === 'n') return b.n;
+    if (k === 'share') return b.sharePct;
+    if (k === 'shareUrban') return b.shareUrbanPct;
+    if (k === 'm2') return b.m2;
+    if (k === 'm2Park') return b.m2ParkGarden;
+    if (k === 'metric') return b.metric;
+    if (k === 'dist') return b.dist1ha;
+    return b[k];
+  };
+  function renderAll() {
+    const q = document.getElementById('q').value.trim().toLowerCase();
+    const list = rows.filter(b => !q || (b.n + ' ' + b.code + ' ' + (b.district || '')).toLowerCase().includes(q));
+    list.sort((a, b) => {
+      const x = val(a, sortKey), y = val(b, sortKey);
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      if (typeof x === 'string') return sortDir * x.localeCompare(y, 'ru');
+      return sortDir * (x - y);
+    });
+    allBody.innerHTML = list.map(b => {
+      const d = b.rankDelta;
+      const dcls = d == null ? 'muted' : d > 0 ? 'up' : d < 0 ? 'down' : 'muted';
+      const dsgn = d == null ? '' : d > 0 ? '+' : '';
+      return `<tr>
+        <td><span class="name">${b.n}</span><span class="sub">${b.code} · округ ${b.district}${b.vulnGate ? ' · gate уязвимости' : ''}</span></td>
+        <td>${scorePill(b.raw)}</td>
+        <td class="num">${fmt(b.sharePct, 1)}</td>
+        <td class="num">${fmt(b.shareUrbanPct, 1)}</td>
+        <td class="num">${m2f(b.m2)}</td>
+        <td class="num">${m2f(b.m2ParkGarden)}</td>
+        <td class="num">${int(b.pop)}</td>
+        <td class="num">${int(b.density)}</td>
+        <td class="num">${fmt(b.geomHa, 1)}</td>
+        <td class="num">${int(b.dist1ha)}</td>
+        <td>${scorePill(b.metric)}</td>
+        <td class="num">${rankFmt(b.rankCurrent)}</td>
+        <td class="num">${rankFmt(b.rankProposed)} <span class="${dcls}">${d == null ? '' : '(' + dsgn + rankFmt(d) + ')'}</span></td>
+      </tr>`;
+    }).join('');
+    document.getElementById('count').textContent = `${list.length} из ${rows.length}`;
+  }
+  document.querySelectorAll('#all th[data-sort]').forEach(th => {
+    th.style.cursor = 'pointer';
+    th.addEventListener('click', () => {
+      const k = th.dataset.sort;
+      if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = k === 'n' ? 1 : -1; }
+      renderAll();
+    });
+  });
+  document.getElementById('q').addEventListener('input', renderAll);
+  renderAll();
+})();
+</script>
+</body>
+</html>
